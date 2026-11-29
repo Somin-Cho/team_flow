@@ -1,4 +1,5 @@
 """서버 규칙 시험.  실행:  python -m pytest -q   (teamflow-service 폴더에서)"""
+import json
 import os
 import tempfile
 
@@ -125,3 +126,33 @@ def test_incremental_sync(client):
 def test_static_and_config(client):
     assert client.get("/").status_code == 200
     assert "TF_SERVER" in client.get("/config.js").text
+
+
+def test_ai_summary_is_anonymized_and_verified(client, monkeypatch):
+    from server import ai
+    seen = {}
+
+    def fake(data):
+        seen["data"] = data
+        t = data["tasks"][0]["id"]
+        return {"members": [
+            {"member": "학생A", "lines": [{"text": "학생A는 작업을 제출했어요.", "evidence": [t]},
+                                         {"text": "근거 없는 문장", "evidence": ["없는작업"]}]},
+            {"member": "학생B", "lines": [{"text": "동료평가 서술이 있어요.", "evidence": ["peer_eval"]}]},
+        ]}
+    p = session(client, "prof01")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert p.post("/api/ai/summary", json={"team": "c0t1"}).status_code == 503  # 키 없으면 기록 기반 문장 유지
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(ai, "call_claude", fake)
+    assert p.post("/api/ai/summary", json={"team": "c1t2"}).status_code == 403  # 최종 평가 전
+    r = p.post("/api/ai/summary", json={"team": "c0t1"}).json()
+    sent = json.dumps(seen["data"], ensure_ascii=False)
+    for name in ("김우진", "정해솔", "권나래"):
+        assert name not in sent  # 실명은 보내지 않음
+    m = r["summary"]["members"]
+    assert m["김우진"][0]["text"].startswith("김우진") and len(m["김우진"]) == 1  # 근거 없는 문장은 버림
+    assert m["정해솔"][0]["evidence"] == ["동료평가"]
+    s = session(client, "stu01")
+    assert not any(i["kind"] == "ai" for i in s.get("/api/bootstrap").json()["items"])  # 학생에게는 안 감
+    assert any(i["kind"] == "ai" for i in p.get("/api/bootstrap").json()["items"])

@@ -1,0 +1,203 @@
+"""기여 리포트 AI 요약 (Claude API).
+
+흐름
+1) 팀 기록을 모읍니다: 작업(제목·상태·기한·결과 근거), 작업 댓글, 지연 기록, 최종 동료평가(영역별 평균·서술).
+   - 팀 채팅과 쪽지는 보내지 않습니다.
+2) 이름을 '학생A·학생B…'로 바꿔서 보냅니다 (Claude에는 실명이 가지 않음).
+3) Claude에게 "주어진 기록만으로, 문장마다 근거 작업을 달아" 팀원별 3~4줄 요약을 받습니다.
+4) 돌아온 문장의 근거가 실제 기록에 있는지 서버가 검사하고, 근거 없는 문장은 버립니다.
+5) 이름을 되돌려 저장합니다. 같은 기록이면 다시 부르지 않고 저장해 둔 요약을 씁니다.
+
+API 키는 환경변수 ANTHROPIC_API_KEY 에만 넣습니다 (코드·깃허브에 넣지 않기).
+"""
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from . import rules
+from .models import Item, Team
+
+MODEL = os.environ.get("AI_MODEL", "claude-sonnet-5-5")
+AREAS = ["과업 기여", "소통·협력", "일정 관리", "결과물 품질", "지식·역량"]
+PEER = "peer_eval"
+
+
+def enabled() -> bool:
+    return bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+
+
+class AIError(Exception):
+    pass
+
+
+def _clip(s, n=240) -> str:
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def collect(db: Session, team: Team) -> tuple[dict, dict, dict]:
+    """(Claude에 보낼 익명 기록, 별칭→실명, 작업id→제목)"""
+    names = [m.user.name for m in team.members]
+    alias = {n: f"학생{'ABCDEFGHIJ'[i]}" for i, n in enumerate(names)}
+
+    def anon(text) -> str:
+        t = _clip(text)
+        for n in sorted(names, key=len, reverse=True):
+            t = t.replace(n, alias[n])
+        return t
+
+    rows = db.query(Item).filter(Item.scope == rules.team_scope(team.id), Item.deleted.is_(False),
+                                 Item.kind.in_(["task", "comment", "deadline"])).order_by(Item.rev).all()
+    tasks, comments, late = [], {}, set()
+    titles = {}
+    for it in rows:
+        d = json.loads(it.data)
+        if it.kind == "task":
+            titles[d.get("id")] = d.get("title", "")
+            tasks.append({
+                "id": d.get("id"), "title": anon(d.get("title")), "owner": alias.get(d.get("owner"), "다른 사람"),
+                "status": d.get("status"), "due": d.get("due"), "submittedAt": d.get("completedAt"),
+                "confirmedBy": alias.get(d.get("confirmedBy")), "result": anon(d.get("evidence")),
+                "desc": anon(d.get("desc"))[:160],
+            })
+        elif it.kind == "comment":
+            comments.setdefault(d.get("task"), []).append(
+                {"by": alias.get(d.get("name"), "다른 사람"), "text": anon(d.get("text"))})
+        elif it.kind == "deadline":
+            late.add(d.get("id"))
+    for t in tasks:
+        t["comments"] = comments.get(t["id"], [])[-8:]
+        t["lateRecord"] = t["id"] in late
+
+    raters = rules.raters_of(db, team, "최종")
+    peer = {}
+    for n in names:
+        got = [(r, d) for r, d in raters.items() if r != n and n in d["r"]]
+        if not got:
+            continue
+        avgs = []
+        for i in range(5):
+            vals = [d["r"][n][i] for _, d in got if isinstance(d["r"][n][i], (int, float))]
+            avgs.append(round(sum(vals) / len(vals), 1) if vals else None)
+        peer[alias[n]] = {
+            "raters": len(got),
+            "areaAverages": dict(zip(AREAS, avgs)),
+            "writtenFeedback": [anon(d["fb"].get(n, "")) for _, d in got if d["fb"].get(n)],
+        }
+    data = {"members": [alias[n] for n in names], "tasks": tasks, "finalPeerEvaluation": peer}
+    return data, {v: k for k, v in alias.items()}, titles
+
+
+SYSTEM = """당신은 대학 팀 프로젝트의 '기여 리포트'를 돕는 요약가입니다. 교수가 학기 말에 읽습니다.
+
+반드시 지킬 것
+- 주어진 JSON 기록에 있는 사실만 씁니다. 기록에 없는 활동·숫자·감정·의도는 쓰지 않습니다.
+- 점수를 매기거나, 순위를 정하거나, 성적·등급·우열을 판단하지 않습니다. "기여도가 높다/낮다" 같은 평가도 하지 않습니다.
+- 팀원마다 2~4문장. 한 문장에 사실 하나. "~했어요." 같은 부드러운 해요체로 씁니다.
+- 각 문장의 evidence 에 근거가 된 작업 id(tasks[].id)를 적습니다. 동료평가 서술·평균을 근거로 쓴 문장은 "peer_eval" 을 적습니다.
+- 지연·미확인 같은 아쉬운 기록도 사실대로 담담하게 씁니다 (비난 표현 금지).
+- 이름은 주어진 별칭(학생A, 학생B …) 그대로 씁니다.
+- 기록이 거의 없는 팀원은 "기록으로 확인되는 활동이 적어요." 처럼 그 사실만 씁니다."""
+
+TOOL = {
+    "name": "write_report_summary",
+    "description": "팀원별 기여 요약을 제출합니다.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "members": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "member": {"type": "string", "description": "별칭 (예: 학생A)"},
+                        "lines": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "text": {"type": "string"},
+                                    "evidence": {"type": "array", "items": {"type": "string"}},
+                                },
+                                "required": ["text", "evidence"],
+                            },
+                        },
+                    },
+                    "required": ["member", "lines"],
+                },
+            }
+        },
+        "required": ["members"],
+    },
+}
+
+
+def call_claude(data: dict) -> dict:
+    try:
+        import anthropic
+    except ImportError as e:  # pragma: no cover
+        raise AIError("anthropic 패키지가 설치되지 않았어요.") from e
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=60, max_retries=1)
+    try:
+        msg = client.messages.create(
+            model=MODEL, max_tokens=3000, system=SYSTEM,
+            tools=[TOOL], tool_choice={"type": "tool", "name": TOOL["name"]},
+            messages=[{"role": "user", "content": "아래 팀 기록으로 팀원별 요약을 써 주세요.\n\n" +
+                       json.dumps(data, ensure_ascii=False)}],
+        )
+    except anthropic.AuthenticationError as e:
+        raise AIError("AI 키가 올바르지 않아요. Render의 ANTHROPIC_API_KEY 를 확인해 주세요.") from e
+    except anthropic.RateLimitError as e:
+        raise AIError("AI 요청이 잠시 많아요. 1분 뒤 다시 시도해 주세요.") from e
+    except anthropic.APIError as e:
+        raise AIError("AI 요약을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    for block in msg.content:
+        if getattr(block, "type", "") == "tool_use":
+            return block.input
+    raise AIError("AI 응답 형식이 맞지 않아요.")
+
+
+def verify(out: dict, data: dict, real: dict, titles: dict) -> dict:
+    """근거 검사: 근거가 실제 기록에 없거나 비어 있는 문장은 버립니다. 별칭은 실명으로 되돌립니다."""
+    task_ids = {t["id"] for t in data["tasks"]}
+    result = {}
+    for m in out.get("members", []):
+        name = real.get(str(m.get("member", "")).strip())
+        if not name:
+            continue
+        keep = []
+        has_peer = m.get("member") in data["finalPeerEvaluation"]
+        for line in (m.get("lines") or [])[:4]:
+            ev = [e for e in line.get("evidence") or [] if e in task_ids or (e == PEER and has_peer)]
+            text = str(line.get("text", "")).strip()
+            if not ev or not text:
+                continue
+            for a, n in real.items():
+                text = text.replace(a, n)
+            keep.append({"text": _clip(text, 200),
+                         "evidence": [("동료평가" if e == PEER else titles.get(e, e)) for e in ev]})
+        if keep:
+            result[name] = keep
+    return result
+
+
+def summarize(db: Session, team: Team, force: bool = False) -> dict:
+    if not enabled():
+        raise AIError("AI 키가 설정되지 않아 기록 기반 문장으로 보여 드려요.")
+    data, real, titles = collect(db, team)
+    h = hashlib.sha256((MODEL + json.dumps(data, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:16]
+    scope = rules.course_scope(team.course_id)
+    cached = db.query(Item).filter_by(scope=scope, kind="ai", key=team.id).first()
+    if cached and not cached.deleted and not force:
+        c = json.loads(cached.data)
+        if c.get("hash") == h:
+            return c
+    members = verify(call_claude(data), data, real, titles)
+    if not members:
+        raise AIError("근거가 확인되는 요약을 만들지 못했어요. 기록 기반 문장으로 보여 드려요.")
+    return {"hash": h, "model": MODEL, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "members": members}

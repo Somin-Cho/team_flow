@@ -17,7 +17,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import auth, rules
+import time
+
+from . import ai, auth, rules
 from .db import ROOT, Base, engine, get_db
 from .models import Counter, Course, Evaluation, Item, User, UserState
 
@@ -338,11 +340,49 @@ def set_final(course_id: str, body: FinalIn, user: User = Depends(auth.require_p
     return {"ok": True, "final": final_flags(db, acc), "evals": evals_payload(db, acc)}
 
 
+class AIIn(BaseModel):
+    team: str = Field(max_length=20)
+    force: bool = False
+
+
+_ai_last: dict[int, float] = {}
+
+
+@app.post("/api/ai/summary")
+def ai_summary(body: AIIn, user: User = Depends(auth.require_professor), db: Session = Depends(get_db)):
+    """교수: 팀원별 기여 요약을 Claude로 만들기 (최종 평가가 끝난 팀만). 같은 기록이면 저장해 둔 요약을 돌려줍니다."""
+    acc = rules.Access(db, user)
+    team = acc.teams.get(body.team)
+    if team is None:
+        raise HTTPException(404, "팀을 찾을 수 없어요.")
+    if not rules.final_closed(team.course, schedule_overrides(db, acc).get(team.course_id)):
+        raise HTTPException(403, "최종 동료평가가 끝난 뒤에 만들 수 있어요.")
+    if body.force and time.time() - _ai_last.get(user.id, 0) < 15:
+        raise HTTPException(429, "잠시 뒤 다시 시도해 주세요.")
+    _ai_last[user.id] = time.time()
+    try:
+        summary = ai.summarize(db, team, force=body.force)
+    except ai.AIError as e:
+        raise HTTPException(503, str(e))
+    scope = rules.course_scope(team.course_id)
+    it = db.query(Item).filter_by(scope=scope, kind="ai", key=team.id).first()
+    raw = json.dumps(summary, ensure_ascii=False)
+    if it is None or it.data != raw or it.deleted:
+        rev = next_rev(db)
+        if it is None:
+            it = Item(scope=scope, kind="ai", key=team.id)
+            db.add(it)
+        it.data, it.deleted, it.rev, it.author_id = raw, False, rev, None
+        it.updated_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"ok": True, "summary": summary}
+
+
 @app.get("/config.js", include_in_schema=False)
 def config_js():
     """이 파일이 있으면 화면이 '서버 모드'로 동작합니다 (파일로 열면 없으므로 시연 모드)."""
     cfg = {"version": VERSION, "today": rules.today(),
-           "demoAccounts": os.environ.get("SHOW_DEMO_ACCOUNTS", "1") == "1"}
+           "demoAccounts": os.environ.get("SHOW_DEMO_ACCOUNTS", "1") == "1", "ai": ai.enabled()}
     return PlainTextResponse(f"window.TF_SERVER = {json.dumps(cfg, ensure_ascii=False)};",
                              media_type="application/javascript", headers={"Cache-Control": "no-store"})
 

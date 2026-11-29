@@ -26,6 +26,7 @@
   const sent = new Map(); // 기록 키 → 서버에 마지막으로 저장된 내용(JSON)
   window.TF_EVALS = {};
   window.TF_FINAL = {};
+  window.TF_AI = {}; // 팀별 AI 요약 (교수만 받음)
 
   const route = () => location.hash.slice(1) || "landing";
   const home = () => (me && me.role === "professor" ? "myclass" : "dashboard");
@@ -163,6 +164,9 @@
       state.courses ||= {};
       if (d == null) delete state.courses[key];
       else state.courses[key] = d;
+    } else if (kind === "ai") {
+      if (d == null) delete window.TF_AI[key];
+      else window.TF_AI[key] = d;
     } else if (kind === "review") {
       state.human ||= {};
       if (d == null) delete state.human[key];
@@ -419,6 +423,53 @@
     },
     true,
   );
+
+  /* ================= 4-1. AI 요약 (교수 · 최종 리포트) =================
+     AI 요약이 있으면 '1. 팀 요약' 카드의 문장을 AI 문장으로 바꾸고, 문장마다 근거 기록을 함께 보여 줍니다.
+     없으면(또는 AI 키가 없으면) 지금처럼 기록 기반 문장이 그대로 나옵니다. */
+  const aiOf = (name) => window.TF_AI[reportTeam]?.members?.[name];
+  const baseSumCard = rpSummaryCard;
+  rpSummaryCard = function (m, selected) {
+    const html = baseSumCard(m, selected),
+      lines = aiOf(m.name);
+    if (!lines) return html;
+    const ai = `<span class="rp-sumlines">${lines
+      .map((l) => `<span class="rp-sumline">${esc(l.text)}<span class="rp-ev">${l.evidence.slice(0, 3).map((e) => `<span>${esc(e)}</span>`).join("")}</span></span>`)
+      .join("")}</span>`;
+    return html.replace(/<span class="rp-sumlines">[\s\S]*?<\/span>(\s*<span class="rp-summore)/, ai + "$1");
+  };
+  /* '1. 팀 요약'은 리포트를 열면 자동으로 AI가 요약합니다 (버튼 없음).
+     - 서버에 저장된 요약이 있고 기록이 그대로면 Claude를 다시 부르지 않아요.
+     - 요약을 받는 동안, 또는 AI 키가 없거나 실패하면 지금처럼 기록 기반 문장이 보여요. */
+  const aiAsked = new Set(),
+    aiLoading = new Set();
+  async function aiFetch(team) {
+    aiAsked.add(team);
+    aiLoading.add(team);
+    try {
+      const r = await api("/api/ai/summary", { team });
+      window.TF_AI[team] = r.summary;
+    } catch (x) {
+      /* 키 없음·실패: 기록 기반 문장 그대로 */
+    } finally {
+      aiLoading.delete(team);
+      if (route() === "report" && reportTeam === team) refreshView();
+    }
+  }
+  const baseReport = report;
+  report = function () {
+    let html = baseReport.apply(this, arguments);
+    if (!me || me.role !== "professor" || !finalDone(curCourse())) return html;
+    const team = reportTeam,
+      a = window.TF_AI[team];
+    if (window.TF_SERVER.ai && !aiAsked.has(team)) setTimeout(() => aiFetch(team), 0);
+    const note = a
+      ? ""
+      : aiLoading.has(team) || (window.TF_SERVER.ai && !aiAsked.has(team))
+        ? "(AI가 요약하는 중이에요. 잠시 기록으로 자동 생성한 문장을 보여 드려요)"
+        : "(AI 연결 전이라 기록으로 자동 생성)";
+    return html.replace(" (시연에서는 기록으로 자동 생성)", note ? " " + note : "");
+  };
 
   /* ================= 5. 로그인 · 로그아웃 ================= */
   authPage = function () {

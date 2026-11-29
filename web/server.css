@@ -20,3 +20,4 @@ html.tf-server .auth-test { display: none !important; }
 .tf-sync[hidden] { display: none; }
 .auth-hint { font-size: 12.5px; color: #4f6266; background: #f1f6f3; border-radius: 8px; padding: 10px 12px; margin-top: 18px; line-height: 1.6; }
 .auth-hint code { background: #fff; border: 1px solid #dfe7e3; border-radius: 4px; padding: 0 5px; }
+.rp-sumline .rp-ev { margin-left: 4px; }

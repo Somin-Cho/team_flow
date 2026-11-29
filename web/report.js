@@ -93,11 +93,17 @@ function rpChecks(m) {
 function rpSummary(m) {
   const lines = [];
   if (m.live) {
+    if (m.tasks.length) {
+      const done = m.tasks.filter((t) => t.status === "확인 완료").length,
+        wait = m.tasks.filter((t) => t.status === "확인 대기").length;
+      lines.push([`맡은 작업 ${m.tasks.length}건 중 ${done}건이 팀원 확인을 받았어요${wait ? ` (확인 대기 ${wait}건)` : ""}.`, m.tasks.map((t) => t.title)]);
+    }
     for (const result of ['기한 준수','지연']) {
       const tasks=m.tasks.filter(t=>rpDeadlineResult(t)===result);
       if(tasks.length) lines.push([result+' '+tasks.length+'건',tasks.map(t=>t.title)]);
     }
     if (m.confirms) lines.push([`다른 팀원의 작업 ${m.confirms}건을 확인했어요.`, ["상호 확인 코멘트"]]);
+    if (m.comments - m.confirms > 0) lines.push([`작업 댓글을 ${m.comments - m.confirms}번 남겼어요.`, ["작업 코멘트"]]);
     if (m.helps) lines.push([`'도와줄게요'로 팀원 작업을 ${m.helps}번 도왔어요.`, ["도움 요청 알림"]]);
     if (!lines.length) lines.push(["아직 작업 기록이 없어요.", []]);
   } else {
