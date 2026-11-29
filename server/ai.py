@@ -143,7 +143,7 @@ def client():
         import anthropic
     except ImportError as e:  # pragma: no cover
         raise AIError("anthropic 패키지가 설치되지 않았어요.") from e
-    return anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=60, max_retries=1)
+    return anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=120, max_retries=1)
 
 
 def available_models(cl) -> list[str]:
@@ -173,10 +173,10 @@ def call_claude(data: dict, cl=None, model: str | None = None) -> dict:
     cl = cl or client()
     model = model or pick_model(cl)
     try:
+        # 최신 모델 중에는 '도구 강제 호출(tool_choice)'을 지원하지 않는 모델이 있어, JSON 글로 받아서 직접 읽습니다.
         msg = cl.messages.create(
-            model=model, max_tokens=3000, system=SYSTEM,
-            tools=[TOOL], tool_choice={"type": "tool", "name": TOOL["name"]},
-            messages=[{"role": "user", "content": "아래 팀 기록으로 팀원별 요약을 써 주세요.\n\n" +
+            model=model, max_tokens=6000, system=SYSTEM + "\n\n" + FORMAT,
+            messages=[{"role": "user", "content": "아래 팀 기록으로 팀원별 요약을 써 주세요. JSON만 출력하세요.\n\n" +
                        json.dumps(data, ensure_ascii=False)}],
         )
     except Exception as e:  # SDK 버전마다 오류 이름이 달라서, 상태 코드와 문구로 원인을 알려 줍니다
@@ -185,10 +185,28 @@ def call_claude(data: dict, cl=None, model: str | None = None) -> dict:
             if new != model:
                 return call_claude(data, cl, new)
         raise AIError(explain(e, model)) from e
-    for block in msg.content:
-        if getattr(block, "type", "") == "tool_use":
-            return block.input
-    raise AIError("AI 응답 형식이 맞지 않아요.")
+    text = "".join(getattr(b, "text", "") for b in msg.content if getattr(b, "type", "") == "text")
+    out = parse_json(text)
+    if not isinstance(out, dict) or not isinstance(out.get("members"), list):
+        print(f"[Team Flow] AI 응답을 읽지 못했어요: {text[:300]!r}", flush=True)
+        raise AIError("AI 응답 형식이 맞지 않아요. 새로 고치면 다시 시도해요.")
+    return out
+
+
+FORMAT = """출력 형식: 아래 모양의 JSON 하나만 출력합니다. 설명·코드블록 표시 없이 JSON만.
+{"members": [{"member": "학생A", "lines": [{"text": "문장", "evidence": ["작업id 또는 peer_eval"]}]}]}"""
+
+
+def parse_json(text: str):
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    a, b = t.find("{"), t.rfind("}")
+    if a < 0 or b <= a:
+        return None
+    try:
+        return json.loads(t[a:b + 1])
+    except ValueError:
+        return None
 
 
 def explain(e: Exception, model: str = "") -> str:
@@ -203,7 +221,7 @@ def explain(e: Exception, model: str = "") -> str:
         return "Claude 계정의 크레딧이 부족해요. platform.claude.com → Billing 에서 충전해 주세요"
     if "spend limit" in low or "limit" in low and code == 400:
         return "Claude 계정의 사용 한도에 걸렸어요. platform.claude.com → Limits 를 확인해 주세요"
-    if code == 404 or "model" in low and "not" in low:
+    if code == 404 or "not_found_error" in low:
         if MODEL_WANTED:
             return f"AI 모델({model})을 찾을 수 없어요. Render 의 AI_MODEL 을 지우면 쓸 수 있는 모델을 자동으로 골라요"
         return f"이 키로 쓸 수 있는 AI 모델을 찾지 못했어요 ({model}). Render 로그의 '쓸 수 있는 모델' 줄을 보내 주세요"
