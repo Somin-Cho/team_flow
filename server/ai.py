@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from . import rules
 from .models import Item, Team
 
-MODEL = os.environ.get("AI_MODEL", "claude-sonnet-5-5")
+MODEL_WANTED = os.environ.get("AI_MODEL", "").strip()  # 비워 두면 이 키로 쓸 수 있는 모델 중에서 자동 선택
+FALLBACK = "claude-sonnet-5-5"
+_model: str | None = None
 AREAS = ["과업 기여", "소통·협력", "일정 관리", "결과물 품질", "지식·역량"]
 PEER = "peer_eval"
 
@@ -136,28 +138,60 @@ TOOL = {
 }
 
 
-def call_claude(data: dict) -> dict:
+def client():
     try:
         import anthropic
     except ImportError as e:  # pragma: no cover
         raise AIError("anthropic 패키지가 설치되지 않았어요.") from e
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=60, max_retries=1)
+    return anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=60, max_retries=1)
+
+
+def available_models(cl) -> list[str]:
+    """이 API 키로 쓸 수 있는 모델 목록 (최신순)."""
     try:
-        msg = client.messages.create(
-            model=MODEL, max_tokens=3000, system=SYSTEM,
+        return [m.id for m in cl.models.list(limit=100).data]
+    except Exception as e:
+        print(f"[Team Flow] 모델 목록을 받지 못했어요: {type(e).__name__} {str(e)[:200]}", flush=True)
+        return []
+
+
+def pick_model(cl, refresh: bool = False) -> str:
+    """AI_MODEL 이 있으면 그것을, 없으면 이 키로 쓸 수 있는 모델 중 Sonnet → Opus → Haiku 순으로 가장 최신 것을 고릅니다."""
+    global _model
+    if _model and not refresh:
+        return _model
+    if MODEL_WANTED and not refresh:
+        _model = MODEL_WANTED
+        return _model
+    ids = available_models(cl)
+    _model = next((i for fam in ("sonnet", "opus", "haiku") for i in ids if fam in i), ids[0] if ids else FALLBACK)
+    print(f"[Team Flow] AI 모델: {_model} (쓸 수 있는 모델: {', '.join(ids[:8]) or '목록 없음'})", flush=True)
+    return _model
+
+
+def call_claude(data: dict, cl=None, model: str | None = None) -> dict:
+    cl = cl or client()
+    model = model or pick_model(cl)
+    try:
+        msg = cl.messages.create(
+            model=model, max_tokens=3000, system=SYSTEM,
             tools=[TOOL], tool_choice={"type": "tool", "name": TOOL["name"]},
             messages=[{"role": "user", "content": "아래 팀 기록으로 팀원별 요약을 써 주세요.\n\n" +
                        json.dumps(data, ensure_ascii=False)}],
         )
     except Exception as e:  # SDK 버전마다 오류 이름이 달라서, 상태 코드와 문구로 원인을 알려 줍니다
-        raise AIError(explain(e)) from e
+        if getattr(e, "status_code", None) == 404 and not MODEL_WANTED:
+            new = pick_model(cl, refresh=True)  # 모델이 바뀌었으면 목록에서 다시 골라 한 번 더
+            if new != model:
+                return call_claude(data, cl, new)
+        raise AIError(explain(e, model)) from e
     for block in msg.content:
         if getattr(block, "type", "") == "tool_use":
             return block.input
     raise AIError("AI 응답 형식이 맞지 않아요.")
 
 
-def explain(e: Exception) -> str:
+def explain(e: Exception, model: str = "") -> str:
     """Claude API 오류를 사람이 알아볼 수 있는 원인으로 바꾸고, Render 로그에도 남깁니다 (키는 남기지 않음)."""
     code = getattr(e, "status_code", None)
     raw = str(getattr(e, "message", "") or e)
@@ -170,7 +204,9 @@ def explain(e: Exception) -> str:
     if "spend limit" in low or "limit" in low and code == 400:
         return "Claude 계정의 사용 한도에 걸렸어요. platform.claude.com → Limits 를 확인해 주세요"
     if code == 404 or "model" in low and "not" in low:
-        return f"AI 모델({MODEL})을 찾을 수 없어요. Render 의 AI_MODEL 값을 확인해 주세요"
+        if MODEL_WANTED:
+            return f"AI 모델({model})을 찾을 수 없어요. Render 의 AI_MODEL 을 지우면 쓸 수 있는 모델을 자동으로 골라요"
+        return f"이 키로 쓸 수 있는 AI 모델을 찾지 못했어요 ({model}). Render 로그의 '쓸 수 있는 모델' 줄을 보내 주세요"
     if code == 403:
         return "이 키로는 Claude API 를 쓸 권한이 없어요. Console 의 키·조직 설정을 확인해 주세요"
     if code == 429:
@@ -210,16 +246,18 @@ def summarize(db: Session, team: Team, force: bool = False) -> dict:
     if not enabled():
         raise AIError("AI 키가 설정되지 않아 기록 기반 문장으로 보여 드려요.")
     data, real, titles = collect(db, team)
-    h = hashlib.sha256((MODEL + json.dumps(data, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:16]
+    cl = client()
+    model = pick_model(cl)
+    h = hashlib.sha256((model + json.dumps(data, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:16]
     scope = rules.course_scope(team.course_id)
     cached = db.query(Item).filter_by(scope=scope, kind="ai", key=team.id).first()
     if cached and not cached.deleted and not force:
         c = json.loads(cached.data)
         if c.get("hash") == h:
             return c
-    members = verify(call_claude(data), data, real, titles)
+    members = verify(call_claude(data, cl, model), data, real, titles)
     if not members:
         print("[Team Flow] AI 응답에 근거가 확인되는 문장이 없어 버렸어요.", flush=True)
         raise AIError("근거가 확인되는 요약을 만들지 못했어요. 기록 기반 문장으로 보여 드려요.")
-    return {"hash": h, "model": MODEL, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    return {"hash": h, "model": _model or model, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "members": members}
