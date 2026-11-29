@@ -149,16 +149,37 @@ def call_claude(data: dict) -> dict:
             messages=[{"role": "user", "content": "아래 팀 기록으로 팀원별 요약을 써 주세요.\n\n" +
                        json.dumps(data, ensure_ascii=False)}],
         )
-    except anthropic.AuthenticationError as e:
-        raise AIError("AI 키가 올바르지 않아요. Render의 ANTHROPIC_API_KEY 를 확인해 주세요.") from e
-    except anthropic.RateLimitError as e:
-        raise AIError("AI 요청이 잠시 많아요. 1분 뒤 다시 시도해 주세요.") from e
-    except anthropic.APIError as e:
-        raise AIError("AI 요약을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    except Exception as e:  # SDK 버전마다 오류 이름이 달라서, 상태 코드와 문구로 원인을 알려 줍니다
+        raise AIError(explain(e)) from e
     for block in msg.content:
         if getattr(block, "type", "") == "tool_use":
             return block.input
     raise AIError("AI 응답 형식이 맞지 않아요.")
+
+
+def explain(e: Exception) -> str:
+    """Claude API 오류를 사람이 알아볼 수 있는 원인으로 바꾸고, Render 로그에도 남깁니다 (키는 남기지 않음)."""
+    code = getattr(e, "status_code", None)
+    raw = str(getattr(e, "message", "") or e)
+    low = raw.lower()
+    print(f"[Team Flow] AI 오류: {type(e).__name__} {code or ''} {raw[:300]}", flush=True)
+    if code == 401 or "authentication" in low or "x-api-key" in low:
+        return "AI 키가 올바르지 않아요. Render 의 ANTHROPIC_API_KEY 값을 다시 확인해 주세요"
+    if "credit" in low or "billing" in low or code == 402:
+        return "Claude 계정의 크레딧이 부족해요. platform.claude.com → Billing 에서 충전해 주세요"
+    if "spend limit" in low or "limit" in low and code == 400:
+        return "Claude 계정의 사용 한도에 걸렸어요. platform.claude.com → Limits 를 확인해 주세요"
+    if code == 404 or "model" in low and "not" in low:
+        return f"AI 모델({MODEL})을 찾을 수 없어요. Render 의 AI_MODEL 값을 확인해 주세요"
+    if code == 403:
+        return "이 키로는 Claude API 를 쓸 권한이 없어요. Console 의 키·조직 설정을 확인해 주세요"
+    if code == 429:
+        return "AI 요청이 잠시 많아요. 1분 뒤 새로 고쳐 주세요"
+    if code in (500, 502, 503, 529) or "overloaded" in low:
+        return "Claude 서버가 잠시 바빠요. 잠시 뒤 새로 고쳐 주세요"
+    if "timeout" in low or "connection" in low:
+        return "Claude 서버에 연결하지 못했어요. 잠시 뒤 새로 고쳐 주세요"
+    return f"AI 요약을 받지 못했어요 ({type(e).__name__} {code or ''})".strip()
 
 
 def verify(out: dict, data: dict, real: dict, titles: dict) -> dict:
@@ -198,6 +219,7 @@ def summarize(db: Session, team: Team, force: bool = False) -> dict:
             return c
     members = verify(call_claude(data), data, real, titles)
     if not members:
+        print("[Team Flow] AI 응답에 근거가 확인되는 문장이 없어 버렸어요.", flush=True)
         raise AIError("근거가 확인되는 요약을 만들지 못했어요. 기록 기반 문장으로 보여 드려요.")
     return {"hash": h, "model": MODEL, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "members": members}
