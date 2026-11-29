@@ -1,0 +1,17 @@
+{
+  "name": "Team Flow · 팀 프로젝트 기여 기록",
+  "short_name": "Team Flow",
+  "description": "팀 프로젝트의 과정을 기록하고, 플로와 함께 자라는 기여 기록 서비스",
+  "lang": "ko",
+  "start_url": "./#dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7f5",
+  "theme_color": "#132d32",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,483 @@
+/* Team Flow — 20대 첫 사용자 면접(박세나) & #10 도움 서비스 개선 반영 */
+
+/* 1. 상단 통합 [? 도움말] 버튼 */
+.tf-tophelp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #d9e3da;
+  border-radius: 9px;
+  background: #fff;
+  color: #385c4d;
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
+}
+.tf-tophelp-btn:hover {
+  background: #f0f6eb;
+  border-color: #b0c6a9;
+}
+.tf-tophelp-btn:active {
+  transform: scale(0.97);
+}
+.tf-help-q {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e3f3ec;
+  color: var(--teal);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.landingnav .tf-tophelp-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 0.75rem;
+}
+
+/* 2. 도움말 · FAQ · 제스처 · 문의 모달 + 배경 스크롤 잠금 */
+html.iv-modal-open,
+body.iv-modal-open,
+html:has(#overlay .modalback),
+body:has(#overlay .modalback) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+.modalback,
+.modal {
+  overscroll-behavior: contain;
+}
+.modal.iv-helpmodal {
+  width: min(640px, 95vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.iv-helptabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f3f6f4;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.iv-helptabs button {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s;
+}
+.iv-helptabs button[aria-selected="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(23, 56, 62, 0.12);
+}
+.iv-faqsearch {
+  position: relative;
+  margin-bottom: 14px;
+}
+.iv-faqsearch input,
+.tf-tasksearch input {
+  width: 100%;
+  border: 1px solid #d5e0db;
+  border-radius: 10px;
+  background: #fbfdfb;
+  color: var(--ink);
+  padding: 9px 34px 9px 36px;
+  font-size: 0.8125rem;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.iv-faqsearch input:focus,
+.tf-tasksearch input:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(24, 124, 112, 0.12);
+}
+.iv-searchico {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: #7c918d;
+  pointer-events: none;
+}
+.iv-clearbtn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #6b7d7a;
+  font-size: 0.9375rem;
+  line-height: 1;
+}
+.iv-clearbtn:hover {
+  background: #e9efec;
+  color: var(--ink);
+}
+.iv-clearbtn[hidden] {
+  display: none;
+}
+.iv-faqlist {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  max-height: 48vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+.iv-faqitem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.iv-faqitem[open] {
+  border-color: #b7d8ce;
+  background: #fafdfb;
+}
+.iv-faqitem summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 11px 14px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.iv-faqitem summary::-webkit-details-marker {
+  display: none;
+}
+.iv-faqcat {
+  font-size: 0.625rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e7f3ee;
+  color: var(--teal);
+  flex: none;
+}
+.iv-faqitem summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  transition: transform 0.15s;
+}
+.iv-faqitem[open] summary::after {
+  transform: rotate(180deg);
+}
+.iv-faqbody {
+  padding: 0 14px 12px;
+  font-size: 0.78125rem;
+  color: #465e62;
+  line-height: 1.6;
+}
+.iv-gestures {
+  display: grid;
+  gap: 9px;
+}
+.iv-gesture-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f9fbfa;
+}
+.iv-gesture-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.iv-gesture-key {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e5f3ec;
+  color: var(--teal);
+  white-space: nowrap;
+}
+.iv-gesture-head strong {
+  font-size: 0.8125rem;
+  color: var(--ink);
+  margin: 0;
+}
+.iv-gesture-card p {
+  font-size: 0.75rem;
+  color: #536b6e;
+  line-height: 1.5;
+  margin: 0;
+}
+.iv-inq-history {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.iv-inq-item {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f8fbf9;
+  font-size: 0.75rem;
+}
+.iv-inq-item strong {
+  color: var(--ink);
+}
+
+/* 3. 사이드바 숨은 제스처 안내 (초기 노출 후 × 닫기 가능) & 길게 누르기 라이브 툴팁 */
+.tf-sidetip-row {
+  margin: 2px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 8px;
+  border-radius: 8px;
+  border: 1px dashed #d6cfc2;
+  background: #f4efe5;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.tf-sidetip-row:hover {
+  background: #ebe4d6;
+  border-color: #9ec0ac;
+}
+.tf-sidetip {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+  color: #655d50;
+  font-size: 0.65625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+.tf-sidetip-row:hover .tf-sidetip {
+  color: #2c5b43;
+}
+.tf-sidetip-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: #857b6c;
+  font-size: 0.875rem;
+  line-height: 1;
+  transition: background-color 0.15s, color 0.15s;
+}
+.tf-sidetip-close:hover {
+  background: #dfd7c7;
+  color: var(--ink);
+}
+.tf-sidetip-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e1ebde;
+  color: #2e674d;
+  font-size: 0.625rem;
+  font-weight: 800;
+  flex: none;
+}
+body.sidemini .tf-sidetip-row {
+  display: none;
+}
+.sideresizer::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 36px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(24, 124, 112, 0.28);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sideresizer:hover::before,
+.sideresizer.active::before {
+  opacity: 1;
+}
+.iv-hold-tip {
+  position: fixed;
+  z-index: 90;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #17383e;
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(19, 45, 50, 0.22);
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(12px, -50%);
+  animation: ivTipFade 0.14s ease-out;
+}
+@keyframes ivTipFade {
+  from { opacity: 0; transform: translate(6px, -50%); }
+  to { opacity: 1; transform: translate(12px, -50%); }
+}
+
+/* 4. #8 자세히 모드 '최근 팀 활동' 기본 접힘 안내 (제목+개수만 깔끔히 표시) */
+
+/* 5. #7 작업 보드 키워드 검색창 & 확인 대기 빠른 모아 처리 */
+.tf-board-controls {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.tf-tasksearch {
+  position: relative;
+}
+.tf-filterbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tf-filterpills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tf-board-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.tf-quickpending-btn {
+  background: #e6f4ee;
+  color: #166a5d;
+  border: 1px solid #b5dcd0;
+  font-weight: 700;
+}
+.tf-quickpending-btn:hover {
+  background: #d6ede4;
+  border-color: #88c6b5;
+}
+.tf-status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tf-rowconfirm-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #dfb97b;
+  background: #fff7e6;
+  color: #8c5612;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.tf-rowconfirm-btn:hover {
+  background: #fcebd0;
+  border-color: #c99749;
+}
+.iv-queue-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.iv-queue-tab {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f7faf8;
+  color: var(--muted);
+  font-size: 0.71875rem;
+  font-weight: 600;
+}
+.iv-queue-tab.on {
+  background: #e6f4ee;
+  border-color: var(--teal);
+  color: var(--ink);
+}
+.iv-queue-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.iv-chip-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 8px;
+}
+.iv-chip-row button {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #d4e3dc;
+  background: #f6faf8;
+  color: #2f5e53;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.iv-chip-row button:hover {
+  background: #e5f3ec;
+  border-color: var(--teal);
+}
+@media print {
+  .tf-tophelp-btn,
+  .tf-sidetip-row,
+  .tf-rowconfirm-btn,
+  .tf-quickpending-btn {
+    display: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .tf-tophelp-btn {
+    padding: 5px 8px;
+  }
+  .tf-board-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

@@ -1,0 +1,128 @@
+/* Team Flow · 학생 전체(roster.js) + 쪽지(messages.js) · 2026-11-24 */
+
+/* ---------- 학생 전체 ---------- */
+.rs-courses { margin: -6px 0 18px; }
+.rs-notice { margin: 0 0 18px; }
+.rs-notice strong { display: block; margin-bottom: 2px; }
+.rs-notice .textbtn { margin-left: 4px; }
+.rs-card { padding-top: 18px; }
+.rs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.rs-search { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; max-width: 320px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: #fff; }
+.rs-search:focus-within { outline: 2px solid var(--teal); outline-offset: -1px; }
+.rs-search .icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.rs-search input { border: 0; outline: 0; padding: 9px 0; min-width: 0; width: 100%; background: transparent; }
+.rs-ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.rs-ctl select { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; color: var(--ink); max-width: 200px; }
+.rs-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.rs-tablehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 14px 0 8px; min-height: 36px; }
+.rs-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rs-bulk.on { background: #eef6f2; border-radius: 10px; padding: 4px 6px 4px 12px; }
+.rs-bulk .btn .icon, .rs-act .icon { width: 15px; height: 15px; }
+.rs-table { min-width: 860px; }
+.rs-table th { white-space: nowrap; }
+.rs-table th small { font-weight: 400; }
+.rs-table td { vertical-align: middle; }
+.rs-sortbtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.rs-sortbtn span { font-size: 10px; color: #a7b5b3; }
+.rs-sortbtn.on { color: var(--teal); }
+.rs-sortbtn.on span { color: var(--teal); }
+.rs-sortbtn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+.rs-check { width: 36px; }
+.rs-check input { width: 16px; height: 16px; accent-color: var(--teal); }
+.rs-no { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.rs-namebtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--ink); white-space: nowrap; cursor: pointer; text-decoration: underline; text-decoration-color: #c4d3cf; text-underline-offset: 3px; }
+.rs-namebtn:hover { color: var(--teal); text-decoration-color: currentColor; }
+.rs-namebtn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+.rs-act .textbtn + .textbtn { margin-left: 12px; }
+.rs-team { white-space: nowrap; }
+.rs-team small { display: block; color: var(--muted); font-size: 12px; }
+.rs-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-num small { color: var(--muted); margin-left: 3px; }
+.rs-bar { display: inline-block; width: 44px; height: 6px; border-radius: 99px; background: #e8eeec; margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.rs-bar i { display: block; height: 100%; background: var(--teal); border-radius: inherit; }
+.rs-score { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-score b { font-size: 15px; }
+.rs-score small { color: var(--muted); }
+.rs-score.low b { color: #b4532a; }
+.rs-tag { margin-left: 6px; }
+.rs-act { text-align: right; white-space: nowrap; }
+.rs-selrow td { background: #f3f9f6; }
+.rs-empty { text-align: center; color: var(--muted); padding: 28px 0 !important; }
+.rs-foot { margin: 14px 0 0; }
+
+/* ---------- 쪽지 ---------- */
+.nt-topbtn { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border: 0; background: none; border-radius: 10px; color: var(--ink); cursor: pointer; }
+.nt-topbtn:hover, .nt-topbtn.on { background: #eef3f1; }
+.nt-topbtn .icon { width: 21px; height: 21px; }
+.nt-topcount { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #d9573b; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+.nt-card { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; padding: 0; overflow: hidden; min-height: 560px; }
+.nt-list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; background: #fbfcfb; }
+.nt-filter { display: flex; gap: 6px; padding: 14px 14px 10px; }
+.nt-filter button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 4px 12px; font-size: 12.5px; cursor: pointer; color: var(--muted); }
+.nt-filter button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.nt-items { overflow-y: auto; max-height: 640px; padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.nt-list > .nt-items:first-child { padding-top: 12px; }
+.nt-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; border: 0; background: none; border-radius: 12px; padding: 10px; cursor: pointer; color: inherit; font: inherit; }
+.nt-item:hover { background: #f0f5f3; }
+.nt-item.on { background: #e5f1ec; }
+.nt-item:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.nt-ava { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #dcebe5; color: var(--teal); font-size: 12px; font-weight: 700; }
+.nt-itemtext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nt-itemtop { display: flex; justify-content: space-between; gap: 8px; }
+.nt-itemtop time { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.nt-itemtext small { font-size: 11.5px; color: var(--muted); }
+.nt-preview { font-size: 12.5px; color: #4f6266; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.nt-item.unread .nt-preview { color: var(--ink); font-weight: 700; }
+.nt-dot { flex: none; align-self: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #d9573b; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+.nt-thread { display: flex; flex-direction: column; min-width: 0; }
+.nt-threadhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.nt-threadhead h2 { margin: 0; font-size: 17px; }
+.nt-threadhead p { margin: 0; }
+.nt-threadhead .icon { width: 15px; height: 15px; }
+.nt-back { display: none; }
+.nt-msgs { flex: 1; overflow-y: auto; max-height: 520px; min-height: 280px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; background: #f6f9f7; }
+.nt-day { display: flex; justify-content: center; margin: 4px 0; }
+.nt-day span { font-size: 11.5px; color: var(--muted); background: #e9efec; border-radius: 99px; padding: 2px 12px; }
+.nt-msg { align-self: flex-start; max-width: min(78%, 560px); background: #fff; border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 10px 14px; }
+.nt-msg.mine { align-self: flex-end; background: #e4f2dc; border-color: #d2e7c4; border-radius: 14px 4px 14px 14px; }
+.nt-msg header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12px; margin-bottom: 4px; }
+.nt-msg header time { color: var(--muted); margin-left: auto; font-size: 11px; }
+.nt-msg p { margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nt-group { font-size: 11px; color: var(--teal); background: #e1f1eb; border-radius: 6px; padding: 0 6px; }
+.nt-empty { margin: auto; color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+.nt-blank { flex: 1; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--muted); padding: 40px; text-align: center; }
+.nt-blank .icon { width: 34px; height: 34px; }
+.nt-form { display: flex; gap: 10px; align-items: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); background: #fff; }
+.nt-form textarea { flex: 1; min-width: 0; resize: vertical; min-height: 64px; max-height: 220px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; line-height: 1.55; }
+.nt-form textarea:focus { outline: 2px solid var(--teal); outline-offset: -1px; }
+.nt-form .btn .icon, .nt-compose .btn .icon { width: 15px; height: 15px; }
+.nt-privacy { display: flex; align-items: center; gap: 6px; margin: 12px 2px 0; }
+.nt-privacy .icon { width: 14px; height: 14px; flex: none; }
+.nt-compose { display: flex; flex-direction: column; gap: 14px; }
+.nt-compose .field { margin: 0; }
+.nt-compose p { margin: 0; }
+.nt-recips { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; margin: 0; max-height: 300px; overflow-y: auto; }
+.nt-recips legend { font-size: 13px; font-weight: 700; padding: 0 6px; }
+.nt-recips legend b { color: var(--teal); margin-left: 4px; }
+.nt-recips label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13.5px; }
+.nt-recips input { width: 16px; height: 16px; accent-color: var(--teal); }
+.nt-all { padding: 4px 0 8px; border-bottom: 1px dashed var(--line); width: 100%; }
+.nt-team { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.nt-team:last-child { border-bottom: 0; padding-bottom: 0; }
+.nt-names { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 0 0 24px; }
+.nt-err { color: #b4532a; min-height: 0; }
+.nt-err:empty { display: none; }
+
+@media (max-width: 760px) {
+  .nt-card { grid-template-columns: 1fr; min-height: 0; }
+  .nt-list { border-right: 0; }
+  .nt-card.show-thread .nt-list { display: none; }
+  .nt-card:not(.show-thread) .nt-thread { display: none; }
+  .nt-back { display: inline-flex; flex-basis: 100%; }
+  .nt-msgs { max-height: 60vh; padding: 14px; }
+  .nt-msg { max-width: 88%; }
+  .nt-form { padding: 10px; }
+  .rs-search { max-width: none; flex-basis: 100%; }
+}
+@media (max-width: 600px) { .nt-topbtn { display: none; } }
+@media print { .nt-card, .nt-topbtn { display: none; } }

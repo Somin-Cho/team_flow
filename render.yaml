@@ -1,0 +1,31 @@
+# Render 무료 배포 설정 (Blueprint)
+# 깃허브 저장소를 Render에 연결하면 이 파일을 읽어 서버(teamflow)와 데이터베이스(teamflow-db)를 함께 만듭니다.
+databases:
+  - name: teamflow-db
+    plan: free                   # 무료 PostgreSQL · 1GB · 만든 날로부터 30일 뒤 만료 (README 참고)
+    region: singapore            # 서버와 같은 지역 (한국과 가장 가까운 곳)
+    databaseName: teamflow
+    user: teamflow
+
+services:
+  - type: web
+    name: teamflow
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL        # 위 데이터베이스 주소가 자동으로 들어가요 (직접 넣을 필요 없음)
+        fromDatabase:
+          name: teamflow-db
+          property: connectionString
+      - key: DEMO_PASSWORD       # 발표용 계정의 공통 비밀번호 (처음 계정을 만들 때만 쓰임)
+        value: "1234"
+      - key: TODAY               # real = 실제 오늘 날짜. 특정 날짜로 고정하려면 2026-10-12 처럼
+        value: real
+      - key: SHOW_DEMO_ACCOUNTS  # 로그인 화면에 발표용 아이디 안내 표시 (0 이면 숨김)
+        value: "1"

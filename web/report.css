@@ -1,0 +1,89 @@
+/* 팀별 기여 리포트 (v6) · report.js 와 함께 사용 */
+.rp-notice { margin-bottom: 20px; }
+.rp-block { margin-bottom: 22px; }
+.rp-kvgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+.rp-kv { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-kv span { font-size: 0.75rem; color: var(--muted); }
+.rp-kv strong { font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.rp-kv small { font-size: 0.75rem; color: var(--muted); }
+.rp-table td.num, .rp-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-detailhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin: 6px 0 10px; }
+.rp-detailhead h2 { margin: 0; }
+.rp-member { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; }
+.rp-other { display: none; }
+.rp-memberhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.rp-memberhead h2 { margin: 0; }
+.rp-memberhead .badge { margin-left: auto; }
+.rp-sub { display: flex; flex-direction: column; gap: 10px; }
+.rp-subhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.rp-subhead h3 { margin: 0; }
+.rp-ai { margin: 0; padding: 14px 16px 14px 32px; background: #f2f7f4; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 0.875rem; }
+.rp-ev { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.rp-ev span { font-size: 0.6875rem; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--muted); white-space: nowrap; }
+.rp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.rp-stats > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+.rp-stats span { font-size: 0.75rem; color: var(--muted); }
+.rp-stats strong { font-variant-numeric: tabular-nums; }
+.rp-areas { display: flex; flex-direction: column; }
+.rp-area { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.rp-area:first-child { border-top: none; padding-top: 0; }
+.rp-area h4 { margin: 0; font-size: 0.8125rem; }
+.rp-areahead { display: flex; flex-direction: column; gap: 2px; }
+.rp-avg { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-avg b { color: var(--ink); font-size: 0.9375rem; }
+.rp-avg small { margin-left: 4px; }
+.rp-overall { font-size: 0.8125rem; color: var(--muted); }
+.rp-overall b { color: var(--ink); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.rp-picks { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rp-pick { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: start; font-size: 0.8125rem; }
+.rp-rater { font-size: 0.75rem; font-weight: 700; color: var(--muted); white-space: nowrap; padding-top: 1px; }
+.rp-dots { display: inline-flex; gap: 3px; padding-top: 6px; min-width: 52px; }
+.rp-dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--teal); }
+.rp-dots i.on { background: var(--teal); }
+.rp-quotes { display: flex; flex-direction: column; gap: 8px; }
+.rp-quote { margin: 0; border-left: 3px solid var(--line); padding-left: 12px; font-size: 0.875rem; }
+.rp-quote b { font-size: 0.75rem; color: var(--muted); margin-right: 6px; }
+.rp-supp { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; font-size: 0.875rem; }
+.rp-reviewbox { border-top: 2px solid var(--ink); padding-top: 16px; }
+.rp-review-static .kv span:last-child { text-align: right; }
+.rp-printmeta { font-size: 0.75rem; color: var(--muted); margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .rp-area { grid-template-columns: 1fr; }
+  .rp-memberhead .badge { margin-left: 0; }
+}
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .rp-noprint, .memberselect { display: none !important; }
+  .rp-other { display: flex !important; }
+  .rp-member { break-before: page; box-shadow: none; }
+  .rp-detailhead { break-before: page; break-after: avoid; }
+  .rp-detailhead + .memberselect + .rp-member { break-before: auto; }
+  .rp-block, .callout { box-shadow: none; }
+  .rp-area, .rp-pick, .rel li, .rp-kv, .rp-stats > div, .rp-table tr { break-inside: avoid; }
+  .tablewrap { overflow: visible !important; }
+  .badge, .rp-dots i, .rp-ai, .callout, .selrow { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .card { break-inside: auto; }
+}
+
+/* 1. 팀 요약 카드 (v8) */
+.rp-sumgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+.rp-sumcard { display: flex; flex-direction: column; gap: 10px; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; cursor: pointer; min-width: 0; transition: border-color 0.15s, box-shadow 0.15s; }
+.rp-sumcard:hover { border-color: var(--teal); }
+.rp-sumcard:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.rp-sumcard.active { border-color: var(--teal); box-shadow: 0 0 0 2px #187c7026; }
+.rp-sumtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.rp-sumtop .badge { margin-left: auto; }
+.rp-sumname { font-size: 1rem; }
+.rp-sumavg { font-size: 0.78125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-sumavg b { font-size: 1.25rem; color: var(--ink); margin: 0 2px; }
+.rp-sumavg small { margin-left: 4px; }
+.rp-sumlines { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-sumline { display: block; position: relative; padding-left: 12px; font-size: 0.84375rem; line-height: 1.55; }
+.rp-sumline::before { content: ""; position: absolute; left: 0; top: 0.65em; width: 4px; height: 4px; border-radius: 50%; background: var(--teal); }
+.rp-summore { font-size: 0.78125rem; font-weight: 700; color: var(--teal); margin-top: auto; }
+.rp-sumnote { margin: 12px 0 0; }
+@media print {
+  .rp-sumgrid { grid-template-columns: repeat(3, 1fr); }
+  .rp-sumcard { break-inside: avoid; box-shadow: none !important; border-color: var(--line) !important; }
+  .rp-summary { break-inside: avoid; }
+}
