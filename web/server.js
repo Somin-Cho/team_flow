@@ -442,7 +442,8 @@
      - 서버에 저장된 요약이 있고 기록이 그대로면 Claude를 다시 부르지 않아요.
      - 요약을 받는 동안, 또는 AI 키가 없거나 실패하면 지금처럼 기록 기반 문장이 보여요. */
   const aiAsked = new Set(),
-    aiLoading = new Set();
+    aiLoading = new Set(),
+    aiError = {};
   async function aiFetch(team) {
     aiAsked.add(team);
     aiLoading.add(team);
@@ -450,7 +451,7 @@
       const r = await api("/api/ai/summary", { team });
       window.TF_AI[team] = r.summary;
     } catch (x) {
-      /* 키 없음·실패: 기록 기반 문장 그대로 */
+      aiError[team] = x.message; // 실패: 기록 기반 문장 그대로 + 원인 안내
     } finally {
       aiLoading.delete(team);
       if (route() === "report" && reportTeam === team) refreshView();
@@ -467,7 +468,9 @@
       ? ""
       : aiLoading.has(team) || (window.TF_SERVER.ai && !aiAsked.has(team))
         ? "(AI가 요약하는 중이에요. 잠시 기록으로 자동 생성한 문장을 보여 드려요)"
-        : "(AI 연결 전이라 기록으로 자동 생성)";
+        : aiError[team] && window.TF_SERVER.ai
+          ? `(AI 요약 실패: ${esc(aiError[team])} · 지금은 기록으로 자동 생성)`
+          : "(AI 연결 전이라 기록으로 자동 생성)";
     return html.replace(" (시연에서는 기록으로 자동 생성)", note ? " " + note : "");
   };
 
