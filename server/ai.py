@@ -26,6 +26,7 @@ FALLBACK = "claude-sonnet-5-5"
 _model: str | None = None
 AREAS = ["과업 기여", "소통·협력", "일정 관리", "결과물 품질", "지식·역량"]
 PEER = "peer_eval"
+PROMPT_VERSION = "v2-natural-ko"  # 지시문을 바꾸면 이 값을 바꿔서 저장된 요약을 새로 만들게 합니다
 
 
 def enabled() -> bool:
@@ -103,7 +104,16 @@ SYSTEM = """당신은 대학 팀 프로젝트의 '기여 리포트'를 돕는 �
 - 각 문장의 evidence 에 근거가 된 작업 id(tasks[].id)를 적습니다. 동료평가 서술·평균을 근거로 쓴 문장은 "peer_eval" 을 적습니다.
 - 지연·미확인 같은 아쉬운 기록도 사실대로 담담하게 씁니다 (비난 표현 금지).
 - 이름은 주어진 별칭(학생A, 학생B …) 그대로 씁니다.
-- 기록이 거의 없는 팀원은 "기록으로 확인되는 활동이 적어요." 처럼 그 사실만 씁니다."""
+- 기록이 거의 없는 팀원은 "기록으로 확인되는 활동이 적어요." 처럼 그 사실만 씁니다.
+
+자연스러운 한국어로
+- 교수가 소리 내어 읽어도 어색하지 않은 문장으로 씁니다. 번역투·나열식("~작업이 확인 완료 상태예요")은 피합니다.
+  좋은 예: "서비스 핵심 기능 정의를 맡아 팀원 확인까지 받았어요." / "벤치마킹 비교표는 기한을 넘겨 지연 중이에요."
+- 상태값은 풀어서 씁니다: 확인 완료 → 팀원 확인을 받았어요, 확인 대기 → 제출하고 팀원 확인을 기다리고 있어요,
+  진행 중 → 진행하고 있어요, 예정 → 아직 시작 전이에요, 지연 → 기한을 넘겼어요.
+- 날짜는 "12월 1일"처럼 씁니다 (2026-12-01 같은 표기 금지). 꼭 필요할 때만 넣습니다.
+- 문장마다 "동료평가 서술에는…"으로 시작하지 말고, 동료평가 내용은 한 문장으로 묶어 "팀원들은 ~라고 평가했어요."처럼 씁니다.
+- 별칭(학생A 등) 뒤 조사는 신경 쓰지 않아도 됩니다. 서버가 실제 이름에 맞게 고칩니다."""
 
 TOOL = {
     "name": "write_report_summary",
@@ -236,6 +246,40 @@ def explain(e: Exception, model: str = "") -> str:
     return f"AI 요약을 받지 못했어요 ({type(e).__name__} {code or ''})".strip()
 
 
+# 조사 짝: (받침 있을 때, 받침 없을 때). 긴 것부터 맞춰 봅니다.
+PARTICLES = [("으로부터", "로부터"), ("으로서", "로서"), ("으로써", "로써"), ("이에요", "예요"), ("이었어요", "였어요"), ("이랑", "랑"), ("으로", "로"), ("이나", "나"),
+             ("이며", "며"), ("이고", "고"), ("이가", "가"), ("이", "가"), ("은", "는"), ("을", "를"), ("과", "와")]
+_P_ALL = sorted({x for pair in PARTICLES for x in pair}, key=len, reverse=True)
+
+
+def _jong(name: str) -> int:
+    """이름 마지막 글자의 받침 번호 (0 = 받침 없음, 8 = ㄹ)."""
+    c = ord(name[-1]) if name else 0
+    return (c - 0xAC00) % 28 if 0xAC00 <= c <= 0xD7A3 else 0
+
+
+def with_particle(name: str, particle: str) -> str:
+    """'박세린' + '가' → '박세린이', '김우진' + '는' → '김우진은'처럼 받침에 맞춰 조사를 고칩니다."""
+    for cons, vow in PARTICLES:
+        if particle in (cons, vow):
+            if cons == "이가":  # 모델이 '학생A이가'처럼 쓴 경우
+                cons, vow = "이", "가"
+            j = _jong(name)
+            if cons.startswith("으로"):
+                return name + (vow if j in (0, 8) else cons)
+            return name + (cons if j else vow)
+    return name + particle
+
+
+def restore_names(text: str, real: dict) -> str:
+    """별칭(학생A …)을 실명으로 되돌리면서 바로 뒤 조사도 실명에 맞게 고칩니다."""
+    for alias, name in sorted(real.items(), key=lambda kv: len(kv[0]), reverse=True):
+        pat = re.compile(re.escape(alias) + "(" + "|".join(map(re.escape, _P_ALL)) + r")?(?=[\s.,!?·)'\"”’]|$)")
+        text = pat.sub(lambda m: with_particle(name, m.group(1) or ""), text)
+        text = text.replace(alias, name)  # 조사 없이 붙은 경우 (예: '학생A의')
+    return text
+
+
 def verify(out: dict, data: dict, real: dict, titles: dict) -> dict:
     """근거 검사: 근거가 실제 기록에 없거나 비어 있는 문장은 버립니다. 별칭은 실명으로 되돌립니다."""
     task_ids = {t["id"] for t in data["tasks"]}
@@ -251,8 +295,7 @@ def verify(out: dict, data: dict, real: dict, titles: dict) -> dict:
             text = str(line.get("text", "")).strip()
             if not ev or not text:
                 continue
-            for a, n in real.items():
-                text = text.replace(a, n)
+            text = restore_names(text, real)
             keep.append({"text": _clip(text, 200),
                          "evidence": [("동료평가" if e == PEER else titles.get(e, e)) for e in ev]})
         if keep:
@@ -266,7 +309,7 @@ def summarize(db: Session, team: Team, force: bool = False) -> dict:
     data, real, titles = collect(db, team)
     cl = client()
     model = pick_model(cl)
-    h = hashlib.sha256((model + json.dumps(data, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:16]
+    h = hashlib.sha256((model + PROMPT_VERSION + json.dumps(data, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:16]
     scope = rules.course_scope(team.course_id)
     cached = db.query(Item).filter_by(scope=scope, kind="ai", key=team.id).first()
     if cached and not cached.deleted and not force:
