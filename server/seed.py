@@ -6,11 +6,12 @@
     python -m server.seed --reset --random   # 사람마다 무작위 비밀번호 → accounts.csv (첫 로그인 때 변경)
     python -m server.seed --reset --empty    # 예시 기록 없이 계정·수업·팀만
 
-예시 데이터는 '만든 날 = 이번 학기 12주차'가 되도록 학기 시작일을 옮겨서 만들어요. 그래서 언제 만들어도
-  · 제품설계및개발 (2~10주차)  → 팀플 완료 (최종 평가까지 끝남, 리포트·AI 요약 가능)
-  · 디자인 사고   (6~15주차)  → 팀플 진행 중 (중간 평가 끝, 작업이 진행 중)
-  · UX 리서치 방법론 (12~16주차) → 팀플 초기 (이번 주에 팀이 막 만들어짐)
-  · 창의공학설계 (지난 학기)   → 끝난 수업
+예시 데이터는 실제 학사력(2026-2학기 = 2026년 8월 31일 개강)과 실제 오늘 날짜에 맞춰 만들어요.
+12월 첫째 주(14주차) 기준으로
+  · 제품설계및개발 (2~10주차)   → 팀플 완료 (최종 평가까지 끝남, 리포트·AI 요약 가능)
+  · 디자인 사고   (6~15주차)    → 팀플 진행 중 (중간 평가 끝, 작업이 진행 중)
+  · UX 리서치 방법론 (14~16주차) → 팀플 초기 (이번 주에 팀이 막 만들어짐)
+  · 창의공학설계 (지난 학기)    → 끝난 수업
 으로 보여요. 팀마다 작업·결과물 파일·댓글·동료평가·플로(용) 성장 기록이 함께 들어가요.
 """
 import argparse
@@ -31,8 +32,7 @@ from .models import Counter, Course, Evaluation, FileBlob, Item, Team, TeamMembe
 from .rules import CUR_TERM, DEMO, TERM_START, course_scope, note_scope, rounds, team_scope, today
 
 PROFESSOR = ("prof01", "이교수")
-DEMO_VERSION = 20261201  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
-ANCHOR_WEEK = 12         # 예시 데이터를 만든 날이 이번 학기 몇 주차인지
+DEMO_VERSION = 20261202  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
 KST = timezone(timedelta(hours=9))
 
 
@@ -77,13 +77,6 @@ def ms(d: date, hh: int = 10, mm: int = 0) -> int:
     return int(datetime(d.year, d.month, d.day, hh, mm, tzinfo=KST).timestamp() * 1000)
 
 
-def compute_term_shift(day: date) -> int:
-    """오늘이 ANCHOR_WEEK 주차 월~일 안에 들도록 이번 학기 시작일을 옮기는 일수."""
-    monday = day - timedelta(days=day.weekday())
-    start = monday - timedelta(days=7 * (ANCHOR_WEEK - 1))
-    return (start - date.fromisoformat(TERM_START[CUR_TERM])).days
-
-
 class Writer:
     def __init__(self, db):
         self.db = db
@@ -123,9 +116,6 @@ def seed(reset: bool = False, random_pw: bool = False, demo: bool = True, quiet:
                 print("이미 계정이 있어요. 다시 만들려면 --reset 을 붙이세요.")
             rules.load_term_shift(db)
             return []
-        shift = compute_term_shift(date.fromisoformat(today()))
-        rules.TERM_SHIFT["days"] = shift
-        db.add(Counter(name="term_shift", value=shift))
         db.add(Counter(name="demo_version", value=DEMO_VERSION))
         demo_pw = os.environ.get("DEMO_PASSWORD", "1234")
         rows = []
@@ -404,7 +394,7 @@ class Demo:
         term, ms_ = c["term"], team["members"]
         base = dict(zip(ms_, team.get("base") or [4] * len(ms_)))
         n = 3 * len(ms_)
-        weeks = [c["start"] + 1 + round(i * (c["end"] - 2 - c["start"]) / max(1, n - 1)) for i in range(n)]
+        weeks = [c["start"] + 1 + round(i * (c["end"] - 1 - c["start"]) / max(1, n - 1)) for i in range(n)]
         tasks = []
         for i in range(n):
             title, kind, desc = CATALOG[i]
