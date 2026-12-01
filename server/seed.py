@@ -32,7 +32,7 @@ from .models import Counter, Course, Evaluation, FileBlob, Item, Team, TeamMembe
 from .rules import CUR_TERM, DEMO, TERM_START, course_scope, note_scope, rounds, team_scope, today
 
 PROFESSOR = ("prof01", "이교수")
-DEMO_VERSION = 20261202  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
+DEMO_VERSION = 20261203  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
 KST = timezone(timedelta(hours=9))
 
 
@@ -230,6 +230,28 @@ EARLY = [("킥오프 회의록·팀 규칙 정리", "txt_minutes", "첫 회의�
          ("인터뷰 대상자 모집 공지", None, "인터뷰에 참여할 재학생을 모집하는 글을 써요."),
          ("리서치 계획서 초안", None, "리서치 질문과 방법, 일정을 정해요."),
          ("관련 서비스 사례 찾기", None, "비슷한 서비스 사례를 3개 이상 찾아요.")]
+# 선행 작업: 앞 작업의 결과가 있어야 시작할 수 있는 작업끼리 연결해요 (작업 제목 → 선행 작업 제목)
+DEPS = {"인터뷰 질문지 작성": "주제 조사와 문제 정의", "사용자 인터뷰 진행·기록": "인터뷰 질문지 작성",
+        "설문 결과 정리": "주제 조사와 문제 정의", "페르소나 작성": "사용자 인터뷰 진행·기록",
+        "사용자 여정지도": "페르소나 작성", "핵심 기능 정의": "사용자 여정지도", "와이어프레임 제작": "핵심 기능 정의",
+        "사용성 테스트 진행": "와이어프레임 제작", "중간 발표 자료 구성": "경쟁 서비스 비교표",
+        "최종 보고서 작성": "사용성 테스트 진행", "최종 발표 대본": "최종 보고서 작성",
+        # 초기 수업
+        "주제 후보 조사": "킥오프 회의록·팀 규칙 정리", "리서치 계획서 초안": "주제 후보 조사",
+        "인터뷰 대상자 모집 공지": "리서치 계획서 초안", "관련 서비스 사례 찾기": "주제 후보 조사"}
+# 1조 Team Flow: 비교표(t3)가 늦어 중간 발표 자료가 밀린 흐름이 보이도록
+P1_DEPS = {"t1": "t4", "t2": "t1", "t5": "t2", "t6": "t5", "p1-x2": "t3", "p1-x1": "t4", "p1-x0": "t5"}
+
+
+def link_deps(tasks: list) -> None:
+    by_title = {t["title"]: t["id"] for t in tasks}
+    ids = {t["id"] for t in tasks}
+    for t in tasks:
+        dep = P1_DEPS.get(t["id"]) if t["project"] == "p1" else by_title.get(DEPS.get(t["title"], ""))
+        if dep and dep in ids and dep != t["id"]:
+            t["dependsOn"] = dep
+
+
 ROLES = ["일정·회의 진행", "자료 조사", "디자인", "발표", "기획", "기록·정리"]
 FLO_NAMES = ["뭉게", "파랑이", "새싹", "물방울", "콩떡", "해님", "도담", "구름", "별이", "포근"]
 PRAISE = {"d1": ("hat", "praise"), "d2": ("scarf", "mood"), "d3": ("star", "snack"), "d4": ("belt", "care"), "d5": ("staff", "fixer")}
@@ -326,6 +348,7 @@ class Demo:
                     self.users[task["owner"]])
 
     def save_tasks(self, team, tasks):
+        link_deps(tasks)
         self.tasks[team["id"]] = tasks
         for t in tasks:
             self.w.item(team_scope(team["id"]), "task", t["id"], t, self.users[t["owner"]])
@@ -533,14 +556,14 @@ class Demo:
             rewards = {}
             late = any(t["id"] in self.late for t in mine)
             if stage == "done":
-                level = 4 if mine and not late and all(t["status"] == "확인 완료" for t in mine) else 3
+                level = 4 if mine and all(t["status"] == "확인 완료" for t in mine) else 3  # 화면의 성장 계산과 같게 (팝업 없이)
                 for rid, praise in [*PRAISE.values(), ("cloud", "smile")]:
                     cnt = sum(1 for r in ms_ if r != name and praise in
                               str(((self.evals.get((team["id"], r, "최종")) or {}).get("responses", {}).get(name) or {}).get("praise", "")).split(","))
                     if cnt >= needed:
                         rewards[rid] = {"at": iso(end + timedelta(days=3), 9), "reason": REWARD_REASON[rid], "count": cnt}
             elif stage == "mid":
-                level = 3 if (done and peer_ok and has_mid and not late) else 2 if done else 1
+                level = 3 if (done and peer_ok and has_mid) else 2 if done else 1
             else:
                 level = 1
             worn = [k for k in ("hat", "scarf", "star", "belt", "staff", "cloud") if k in rewards][:2]
