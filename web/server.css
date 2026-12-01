@@ -21,3 +21,12 @@ html.tf-server .auth-test { display: none !important; }
 .auth-hint { font-size: 12.5px; color: #4f6266; background: #f1f6f3; border-radius: 8px; padding: 10px 12px; margin-top: 18px; line-height: 1.6; }
 .auth-hint code { background: #fff; border: 1px solid #dfe7e3; border-radius: 4px; padding: 0 5px; }
 .rp-sumline .rp-ev { margin-left: 4px; }
+/* 서버 모드: 실제로 동작하지 않는 초대 코드·시연 버튼은 숨김 */
+html.tf-server [data-action="join-team"],
+html.tf-server [data-action="invite"],
+html.tf-server [data-action="class-invite"],
+html.tf-server [data-action="remind"],
+html.tf-server [data-action="push-test"],
+html.tf-server .democonfirm,
+html.tf-server .growth-demo,
+html.tf-server [data-present] { display: none !important; }

@@ -88,16 +88,15 @@ const catmeBaseEvaluation = evaluation;
 evaluation = function () {
  let html=catmeBaseEvaluation();
  const done=floProfile().evaluation[evalPhase];
- if(done&&!done.quick) html+=catmeSummary(done.responses||{})+`<section class="callout blue"><strong>리포트로 이어지는 흐름</strong>학생은 나의 플로에서 성장과 활동을 확인합니다. 교수는 중간에는 팀 단위 현황, 최종 평가 종료 후에는 개인별 결과와 근거를 검토합니다. AI는 최종 성적을 결정하지 않습니다.<div class="formactions">${btn('학생 기여 현황','data-go="summary"','secondary')}${btn('교수 리포트 시연','data-catme-prof','secondary')}</div></section>`;
- else if(catmeReview) html=`${head('제출 전 응답 검토','샘플 데이터 · 아직 제출되지 않았습니다.')}${catmeSummary(floProfile().drafts[evalPhase]||{},true)}<p class="callout blue">팀 협업 응답: ${esc(TEAMFEEL.find(([v])=>v===(floProfile().drafts[evalPhase]?._team))?.[1]||'미응답')}<br>제출하면 이 브라우저에만 저장됩니다. LMS나 교수에게 실제로 전송되지 않습니다.</p><div class="formactions"><button class="btn secondary" data-catme-edit>돌아가서 수정</button><button class="btn" data-catme-submit>평가 완료 · 시연 제출</button></div>`;
+ if(done&&!done.quick) html+=catmeSummary(done.responses||{})+`<section class="callout blue"><strong>리포트로 이어지는 흐름</strong>학생은 나의 플로에서 성장과 활동을 확인합니다. 교수는 중간에는 팀 단위 현황, 최종 평가 종료 후에는 개인별 결과와 근거를 검토합니다. AI는 최종 성적을 결정하지 않습니다.<div class="formactions">${btn('학생 기여 현황','data-go="summary"','secondary')}</div></section>`;
+ else if(catmeReview) html=`${head('제출 전 응답 검토','아직 제출되지 않았어요.')}${catmeSummary(floProfile().drafts[evalPhase]||{},true)}<p class="callout blue">팀 협업 응답: ${esc(TEAMFEEL.find(([v])=>v===(floProfile().drafts[evalPhase]?._team))?.[1]||'미응답')}<br>제출하면 서버에 저장돼요. 교수님께는 공개 규칙에 따라 팀 단위 또는 익명으로만 전달돼요.</p><div class="formactions"><button class="btn secondary" data-catme-edit>돌아가서 수정</button><button class="btn" data-catme-submit>평가 완료 · 제출</button></div>`;
  return html;
 };
 const catmeBaseReport = report;
 report = function () {
   const html = catmeBaseReport();
   const data = floProfile().evaluation['최종'];
-  if (!data?.responses || !finalDone(studentCourse())) return html;
-  return html + `<section class="card" style="margin-top:22px"><h2>시연 입력의 유효 응답 수</h2><p class="small muted">아래는 현재 브라우저에서 입력한 응답만 집계합니다. 위 리포트에는 다른 팀원의 샘플 평가도 포함됩니다.</p>${members.filter(n=>n!==state.name).map(n=>{const v=data.responses[n]||{}; return `<div class="kv"><span>${esc(n)}</span><strong>유효 ${DIMS.filter(([k])=>Number(v[k])>=1&&Number(v[k])<=5).length}/5 · 정보 없음 ${DIMS.filter(([k])=>v[k]==='na').length}</strong></div>`}).join('')}</section>`;
+  return html; // 학생 화면에는 따로 덧붙이지 않아요
 };
 document.addEventListener('input', e=>{if(e.target.closest('#eval-form')){
  captureDraft();
@@ -133,8 +132,8 @@ document.addEventListener('click', e=>{
   const d=floProfile().drafts[evalPhase]||{}, others=members.filter(n=>n!==state.name), missing=others.find(n=>!catmeComplete(d[n]));
   if(missing){showMissing(missing,d);return;}
   if(!TEAMFEEL.some(([v])=>v===d._team)){modal('팀 협업 응답이 비어 있어요',jumpButton(others[0],'teamfeel','팀 협업 작성하기'));return;}
-  floProfile().evaluation[evalPhase]={time:new Date().toLocaleString('ko-KR')+' · 시연 제출',count:others.length,responses:structuredClone(d),team:d._team,secs:Math.round((Date.now()-(evalStartAt[evalPhase]||Date.now()))/1000)};
-  catmeReview=false;event(evalPhase+' 함께 돌아보는 동료평가 시연 제출');save();render();window.scrollTo(0,0);
+  floProfile().evaluation[evalPhase]={time:new Date().toLocaleString('ko-KR')+' 제출',count:others.length,responses:structuredClone(d),team:d._team,secs:Math.round((Date.now()-(evalStartAt[evalPhase]||Date.now()))/1000)};
+  catmeReview=false;event(evalPhase+' 함께 돌아보는 동료평가 제출');save();render();window.scrollTo(0,0);
  }
  if(b.hasAttribute('data-catme-prof')){state.role='professor';state.ui.finalOpen=evalPhase==='최종';save();go('report');}
  if(b.dataset.phase||b.dataset.evalmember){catmeStep=0;catmeReview=false;}

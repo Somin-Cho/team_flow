@@ -7,10 +7,8 @@ const reportBase = report;
 /* 동료평가 서술에서 '기록 밖 기여'를 찾을 때 쓰는 낱말 */
 const RP_OFFRECORD = ["발표", "PPT", "ppt", "슬라이드", "대면", "오프라인", "회의록", "인터뷰"];
 
-/* 시연용 학생 보완 자료 (실제 서비스에서는 학생이 직접 제출) */
-const RP_SUPP = {
-  조소민: { date: "12. 12.", text: "중간·최종 발표 자료를 만들고 두 번 모두 발표를 맡았습니다. 작업 보드에는 등록하지 못했습니다.", file: "최종발표.pptx" },
-};
+/* 학생 보완 자료 (기록에 남지 않은 기여를 학생이 직접 제출 · 아직 제출 기능 연결 전) */
+const RP_SUPP = {};
 
 function rpAreas() {
   if (typeof CATME_AREAS !== "undefined") return CATME_AREAS;
@@ -102,6 +100,8 @@ function rpSummary(m) {
       const tasks=m.tasks.filter(t=>rpDeadlineResult(t)===result);
       if(tasks.length) lines.push([result+' '+tasks.length+'건',tasks.map(t=>t.title)]);
     }
+    const myFiles = (typeof resultFiles !== "undefined" ? resultFiles : []).filter((f) => m.tasks.some((t) => t.id === f.task));
+    if (myFiles.length) lines.push([`결과물 파일 ${myFiles.length}개를 올렸어요.`, myFiles.slice(0, 3).map((f) => "첨부 " + f.name)]);
     if (m.confirms) lines.push([`다른 팀원의 작업 ${m.confirms}건을 확인했어요.`, ["상호 확인 코멘트"]]);
     if (m.comments - m.confirms > 0) lines.push([`작업 댓글을 ${m.comments - m.confirms}번 남겼어요.`, ["작업 코멘트"]]);
     if (m.helps) lines.push([`'도와줄게요'로 팀원 작업을 ${m.helps}번 도왔어요.`, ["도움 요청 알림"]]);
@@ -156,14 +156,20 @@ function rpDeadlineResult(t) {
   if (['확인 대기','확인 완료'].includes(t.status)) return '제출일 미기록';
   return rpKoreanDate.format(new Date())>t.due ? '지연' : '기한 전';
 }
+/* 작업별 결과물: 파일 이름을 누르면 바로 열어 볼 수 있어요 (근거 확인용) */
+function rpFiles(t) {
+  const list = (typeof resultFiles !== "undefined" ? resultFiles : []).filter((f) => f.task === t.id);
+  if (!list.length) return '<span class="muted">없음</span>';
+  return list.map((f) => (f.url ? `<a class="rp-file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(f.name)}</a>` : `<button type="button" class="rp-file" data-result-preview="${esc(f.id)}">📎 ${esc(f.name)}</button>`)).join("");
+}
 function rpMemberCard(m, selected) {
   const areas = rpAreas(),
     sup = RP_SUPP[m.name];
   const tag = m.warns ? `<span class="badge orange">확인 필요 ${m.warns}건</span>` : `<span class="badge green">특이 사항 없음</span>`;
   const work = m.live
     ? m.tasks.length
-      ? `<div class="tablewrap"><table class="rp-table"><thead><tr><th>할 일</th><th>마감</th><th>기한 준수 여부</th><th class="num">결과물</th></tr></thead><tbody>${m.tasks
-          .map((t) => `<tr><td>${esc(t.title)}</td><td>${rpDue(t.due)}</td><td>${rpDeadlineResult(t)}</td><td class="num">${(typeof resultFiles !== "undefined" ? resultFiles : []).filter((f) => f.task === t.id).length}개</td></tr>`)
+      ? `<div class="tablewrap"><table class="rp-table"><thead><tr><th>할 일</th><th>마감</th><th>기한 준수 여부</th><th>결과물 (눌러서 보기)</th></tr></thead><tbody>${m.tasks
+          .map((t) => `<tr><td>${esc(t.title)}</td><td>${rpDue(t.due)}</td><td>${rpDeadlineResult(t)}</td><td class="rp-files">${rpFiles(t)}</td></tr>`)
           .join("")}</tbody></table></div>`
       : `<p class="small muted">맡은 작업이 없어요.</p>`
     : `<p class="small muted">맡은 작업 ${m.rec.all}건 · 지연 ${m.rec.late}건 (예시 팀은 요약만 표시)</p>`;
@@ -186,7 +192,7 @@ function rpMemberCard(m, selected) {
   <div class="rp-sub"><div class="rp-subhead"><h3>확인이 필요한 점</h3><span class="small muted">기록끼리 방향이 다른 곳을 알려 줄 뿐, 판정이 아니에요</span></div>
     <ul class="rel">${m.checks.map(([k, t, d]) => `<li class="${k}"><span class="mark">${k === "ok" ? "✓" : "!"}</span><div><strong>${esc(t)}</strong><small>${esc(d)}</small></div></li>`).join("")}</ul></div>
   <div class="rp-sub"><div class="rp-subhead"><h3>학생 보완 자료</h3><span class="small muted">기록에 남지 않은 기여를 학생이 직접 제출</span></div>
-    <div class="rp-supp">${sup ? `<strong>${esc(sup.date)} 제출</strong> · ${esc(sup.text)} <span class="rp-ev"><span>첨부 ${esc(sup.file)}</span></span> <span class="badge gray">시연 예시</span>` : '<span class="muted">제출된 자료 없음</span>'}</div></div>
+    <div class="rp-supp">${sup ? `<strong>${esc(sup.date)} 제출</strong> · ${esc(sup.text)} <span class="rp-ev"><span>첨부 ${esc(sup.file)}</span></span>` : '<span class="muted">제출된 자료 없음</span>'}</div></div>
   <div class="rp-sub rp-reviewbox"><div class="rp-subhead"><h3>교수님의 검토</h3><span class="small muted">발표처럼 기록에 남지 않은 일과 면담 내용을 함께 보고 기록해 주세요</span></div>${rpReview(m.name, selected)}</div>
 </section>`;
 }
@@ -205,7 +211,7 @@ report = function () {
   const top =
     head("팀별 기여 리포트", `${esc(c.name)} · ${esc(team.name)} · ${esc(team.topic || "")}`, btn(ico("download") + " 인쇄 / PDF 저장", 'data-action="print"', "secondary")) +
     chips +
-    `<p class="printonly rp-printmeta">출력일 ${esc(today)} · Team Flow 교수용 기여 리포트 · 시연 데이터</p>`;
+    `<p class="printonly rp-printmeta">출력일 ${esc(today)} · Team Flow 교수용 기여 리포트</p>`;
 
   return (
     top + teamPareto(Object.values(res.raters).map(d=>d.feel)) +

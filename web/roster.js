@@ -152,13 +152,13 @@ function rosterPage() {
       : "";
   const notice = fin
     ? state.ui.finalOpen
-      ? `<div class="callout rs-notice"><strong>시연: 최종 동료평가가 끝난 상태</strong>학생별 최종 동료평가 평균이 보여요. <button type="button" class="textbtn" data-action="final-close">평가 전 상태로 돌아가기</button></div>`
+      ? `<div class="callout rs-notice"><strong>최종 동료평가가 끝났어요</strong>학생별 최종 동료평가 평균이 보여요.</div>`
       : ""
-    : `<div class="callout rs-notice"><strong>동료평가 점수는 최종 평가가 끝난 뒤 열려요</strong>중간 평가 기간에는 학생에게 안내한 대로 팀 단위 상태만 보여요. <button type="button" class="textbtn" data-action="final-open">시연: 최종 평가 종료 후 화면 보기</button></div>`;
+    : `<div class="callout rs-notice"><strong>동료평가 점수는 최종 평가가 끝난 뒤 열려요</strong>중간 평가 기간에는 학생에게 안내한 대로 팀 단위 상태만 보여요.</div>`;
   return (
     head("학생 전체", `${esc(c.name)} · ${termLabel(c.term)} · ${c.teams.length}개 팀 ${rows.length}명`, btn(ico("mail") + " 쪽지함", 'data-go="messages"', "secondary")) +
     chips +
-    `<div class="stats">${stat("수강 학생", rows.length + " <small>명</small>", "학번은 시연용 예시", "users")}${stat("지연 작업이 있는 학생", lateN + " <small>명</small>", "작업 기록 기준", "clock")}${stat("최종 동료평가 평균", fin && scored.length ? f1(avg(scored.map((r) => r.score))) + " <small>/ 5</small>" : "—", fin ? "받은 평가 평균" : "최종 평가 후 공개", "chart")}${stat("낮은 평가 (2.5 이하)", fin ? lowN + " <small>명</small>" : "—", fin ? "리포트에서 근거 확인" : "최종 평가 후 공개", "shield")}</div>` +
+    `<div class="stats">${stat("수강 학생", rows.length + " <small>명</small>", "학번 순", "users")}${stat("지연 작업이 있는 학생", lateN + " <small>명</small>", "작업 기록 기준", "clock")}${stat("최종 동료평가 평균", fin && scored.length ? f1(avg(scored.map((r) => r.score))) + " <small>/ 5</small>" : "—", fin ? "받은 평가 평균" : "최종 평가 후 공개", "chart")}${stat("낮은 평가 (2.5 이하)", fin ? lowN + " <small>명</small>" : "—", fin ? "리포트에서 근거 확인" : "최종 평가 후 공개", "shield")}</div>` +
     notice +
     `<section class="card rs-card"><div class="rs-controls">
         <label class="rs-search">${ico("search")}<span class="sr-only">학생 검색</span><input type="search" data-roster-q value="${esc(rosterQuery)}" placeholder="이름 · 학번 · 팀 검색"></label>

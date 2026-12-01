@@ -4,7 +4,7 @@
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text,
+from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text,
                         UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -128,8 +128,20 @@ class Evaluation(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class FileBlob(Base):
+    """학생이 올린 결과물 파일의 내용. 파일 이름·설명 같은 정보는 items 표(kind=file)에 있고,
+    누가 볼 수 있는지도 그 기록의 scope(팀)를 따라요."""
+    __tablename__ = "file_blobs"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mime: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Counter(Base):
-    """변경 번호(rev). 새로 바뀐 기록만 골라 보내는 데 씁니다."""
+    """변경 번호(rev) 등 숫자 하나짜리 값. rev 는 새로 바뀐 기록만 골라 보내는 데 쓰고,
+    term_shift(학기 시작일 이동 일수)·demo_version(예시 데이터 판)도 여기에 둡니다."""
     __tablename__ = "counters"
     name: Mapped[str] = mapped_column(String(20), primary_key=True)
     value: Mapped[int] = mapped_column(BigInteger, default=0)

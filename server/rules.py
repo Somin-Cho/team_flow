@@ -31,9 +31,24 @@ def today() -> str:
     return v
 
 
+# 이번 학기 시작일은 '예시 데이터를 만든 날'에 맞춰 옮겨 둡니다 (seed.py 가 정하고 DB counters 에 저장).
+# 그래서 언제 발표해도 수업 3개가 '초기 · 진행 중 · 완료' 단계로 보여요.
+TERM_SHIFT = {"days": 0}
+
+
+def load_term_shift(db) -> None:
+    from .models import Counter
+    c = db.get(Counter, "term_shift")
+    TERM_SHIFT["days"] = int(c.value) if c else 0
+
+
+def term_start(term: str) -> date:
+    d = date.fromisoformat(TERM_START.get(term, TERM_START[CUR_TERM]))
+    return d + timedelta(days=TERM_SHIFT["days"]) if term == CUR_TERM else d
+
+
 def now_week(term: str) -> int:
-    start = date.fromisoformat(TERM_START.get(term, TERM_START[CUR_TERM]))
-    return (date.fromisoformat(today()) - start).days // 7 + 1
+    return (date.fromisoformat(today()) - term_start(term)).days // 7 + 1
 
 
 def schedule(course: Course, override: dict | None = None) -> dict:

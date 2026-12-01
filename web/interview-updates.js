@@ -59,8 +59,8 @@
       id: "prof-scope",
       cat: "교수 화면",
       q: "교수 화면에서는 동료평가 결과와 리포트를 어디까지 볼 수 있나요?",
-      a: "중간·추가 동료평가에서는 개인 점수와 이름이 가려지고 팀 단위 상태만 보입니다. 최종 평가가 끝난 뒤에야 팀원별 결과와 근거가 열리며, 그때도 누가 어떤 점수를 줬는지는 익명으로 유지됩니다. 리포트 화면 아래의 시연용 버튼으로 최종 평가 완료 상태를 미리 볼 수 있습니다.",
-      keys: "교수 화면 전환 중간 추가 최종 동료평가 리포트 공개 범위 익명 시연 미리보기",
+      a: "중간·추가 동료평가에서는 개인 점수와 이름이 가려지고 팀 단위 상태만 보입니다. 최종 평가가 끝난 뒤에야 팀원별 결과와 근거가 열리며, 그때도 누가 어떤 점수를 줬는지는 익명으로 유지됩니다.",
+      keys: "교수 화면 전환 중간 추가 최종 동료평가 리포트 공개 범위 익명",
     },
     {
       id: "storage",
@@ -156,7 +156,7 @@
     if (state.role === "student") {
       list.forEach((t) => {
         if (t.status !== "확인 대기" || (window.TF_SERVER && t.owner === state.name)) return; // 서버 모드: 본인 작업은 팀원만 확인
-        const label = t.owner === state.name ? "확인 시연" : "빠른 확인";
+        const label = "빠른 확인";
         const rowRx = new RegExp(
           `<tr[^>]*>(?:(?!<\\/tr>)[\\s\\S])*?data-task="${t.id}"(?:(?!<\\/tr>)[\\s\\S])*?<\\/tr>`,
         );
@@ -271,7 +271,7 @@
             .join("")}</div>`
         : "";
     const peerPicker = isOwn
-      ? `<div class="field" style="margin-top:12px"><label for="iv-checker">확인하는 팀원 · 시연 (내 작업 대리 확인)</label><select id="iv-checker" name="checker">${peers.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select></div>`
+      ? `<div class="field" style="margin-top:12px"><label for="iv-checker">확인하는 팀원</label><select id="iv-checker" name="checker">${peers.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select></div>`
       : `<input type="hidden" name="checker" value="${esc(state.name)}">`;
     const proofHtml = t.evidence
       ? `<p style="margin-top:6px"><strong>제출 근거:</strong> ${esc(t.evidence)}</p>`
@@ -287,7 +287,7 @@
           <strong>${esc(t.owner)}</strong>
           <span>· 마감 ${esc(t.due || "-")}</span>
           <span>· 코멘트 ${comments}건</span>
-          ${isOwn ? '<span class="badge blue">내 작업 (팀원 확인 시연)</span>' : '<span class="badge orange">확인 요청 도착</span>'}
+          ${isOwn ? '<span class="badge blue">내 작업</span>' : '<span class="badge orange">확인 요청 도착</span>'}
         </div>
         <div class="callout">
           <strong>${esc(t.title)}</strong>
@@ -417,7 +417,7 @@
           <label for="iv-inq-body">상세 내용</label>
           <textarea id="iv-inq-body" name="body" rows="3" required maxlength="800" placeholder="불편했던 화면이나 오류 상황을 간단히 적어 주세요."></textarea>
         </div>
-        <p class="small muted" style="margin-top:8px">안내: 현재 시연 환경에서는 이 브라우저에만 기록되며, 실제 서버·이메일로 전송되지 않습니다.</p>
+        <p class="small muted" style="margin-top:8px">문의 내용은 내 화면 설정과 함께 저장돼요.</p>
         <div class="formactions" style="margin-top:12px">
           <button type="button" class="btn secondary" data-action="close">닫기</button>
           <button type="submit" class="btn">문의 남기기</button>
@@ -798,7 +798,7 @@
         });
         if (typeof save === "function") save();
         ivOpenHelpModal("inquiry", { preserveWrap: true });
-        toast(`문의를 기록했어요 (${ticket} · 시연 환경 임시 저장)`);
+        toast(`문의를 기록했어요 (${ticket})`);
       }
     },
     true,

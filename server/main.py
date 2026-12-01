@@ -11,7 +11,10 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+import uuid
+from urllib.parse import quote
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -20,8 +23,8 @@ from sqlalchemy.orm import Session
 import time
 
 from . import ai, auth, rules
-from .db import ROOT, Base, engine, get_db
-from .models import Counter, Course, Evaluation, Item, User, UserState
+from .db import ROOT, Base, SessionLocal, engine, get_db
+from .models import Counter, Course, Evaluation, FileBlob, Item, User, UserState
 
 VERSION = "1.0.0"
 WEB_DIR = ROOT / "web"
@@ -35,11 +38,13 @@ async def lifespan(_app: FastAPI):
     if os.environ.get("RENDER") and not os.environ.get("DATABASE_URL"):
         print("[Team Flow] 경고: DATABASE_URL 이 없어 임시 SQLite 를 씁니다. 서버가 잠들면 기록이 사라져요. render.yaml 의 데이터베이스 설정을 확인하세요.")
     Base.metadata.create_all(engine)
-    if os.environ.get("AUTO_SEED", "1") == "1":  # DB가 비어 있으면 계정과 예시 기록을 자동으로 만듭니다
-        from .seed import seed
-        rows = seed(quiet=True, demo=os.environ.get("DEMO_DATA", "1") == "1")
+    if os.environ.get("AUTO_SEED", "1") == "1":  # DB가 비어 있거나 예시 데이터 판이 바뀌면 계정과 예시 기록을 만듭니다
+        from .seed import ensure_seed
+        rows = ensure_seed(demo=os.environ.get("DEMO_DATA", "1") == "1")
         if rows:
-            print(f"[Team Flow] 계정 {len(rows)}개를 만들었어요 (교수 prof01, 학생 stu01~).")
+            print(f"[Team Flow] 계정 {len(rows)}개와 예시 기록을 만들었어요 (교수 prof01, 학생 stu01~).")
+    with SessionLocal() as db:
+        rules.load_term_shift(db)
     yield
 
 
@@ -303,6 +308,109 @@ def record_evaluations(db: Session, acc: rules.Access, team_id: str, profile: di
     db.flush()
 
 
+# ---------------- 결과물 파일 ----------------
+# 파일 내용은 file_blobs 표에, 이름·설명 같은 정보는 items 표(kind=file, scope=팀)에 저장해요.
+# 그래서 '누가 볼 수 있는지'는 다른 팀 기록과 똑같이 rules.py 가 정합니다 (팀원 + 담당 교수).
+MAX_FILE = 10 * 1024 * 1024   # 파일 하나 최대 10 MB
+MAX_FILES = 5                 # 한 번에 5개까지
+INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "application/pdf",
+                "text/plain", "text/markdown", "text/csv"}
+
+
+def _file_item(db: Session, acc: rules.Access, fid: str) -> Item:
+    it = db.query(Item).filter_by(kind="file", key=fid, deleted=False).first()
+    if it is None or not acc.can_read(it.scope, "file"):
+        raise HTTPException(404, "파일을 찾을 수 없어요.")
+    return it
+
+
+@app.post("/api/files")
+async def upload_files(team: str = Form(..., max_length=20), task: str = Form(..., max_length=120),
+                       description: str = Form("", max_length=300), files: list[UploadFile] = File(default=[]),
+                       url: str = Form("", max_length=500), link_title: str = Form("", max_length=100),
+                       user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """학생: 작업에 결과물 파일을 올려요. 같은 팀원과 담당 교수가 볼 수 있어요."""
+    acc = rules.Access(db, user)
+    if acc.prof:
+        raise HTTPException(403, "교수 계정은 결과물을 올릴 수 없어요.")
+    if team not in acc.teams:
+        raise HTTPException(403, "이 팀에 올릴 수 없어요.")
+    scope = rules.team_scope(team)
+    if not db.query(Item).filter_by(scope=scope, kind="task", key=task, deleted=False).first():
+        raise HTTPException(404, "작업을 찾을 수 없어요.")
+    files = [f for f in files if f.filename]
+    url = url.strip()
+    if url and not url.lower().startswith(("https://", "http://")):
+        raise HTTPException(400, "http 또는 https로 시작하는 공유 주소를 넣어 주세요.")
+    if (not files and not url) or len(files) > MAX_FILES:
+        raise HTTPException(400, f"파일(한 번에 {MAX_FILES}개까지)이나 공유 링크를 넣어 주세요.")
+    old = [json.loads(i.data) for i in db.query(Item).filter_by(scope=scope, kind="file", deleted=False).all()]
+    out = []
+    for f in files:
+        data = await f.read(MAX_FILE + 1)
+        if len(data) > MAX_FILE:
+            raise HTTPException(413, f"{f.filename}: 10 MB보다 큰 파일은 올릴 수 없어요. 공유 링크를 써 주세요.")
+        name = os.path.basename((f.filename or "파일").replace("\\", "/"))[:120] or "파일"
+        mime = (f.content_type or "application/octet-stream")[:120]
+        if name.lower().endswith(".md"):
+            mime = "text/markdown"
+        version = 1 + sum(1 for o in old + [json.loads(x["raw"]) for x in out] if o.get("task") == task and o.get("name") == name)
+        fid = "f" + uuid.uuid4().hex[:16]
+        db.add(FileBlob(id=fid, mime=mime, size=len(data), data=data))
+        meta = {"id": fid, "task": task, "name": name, "type": mime, "size": len(data), "description": description.strip(),
+                "author": user.name, "created": int(time.time() * 1000), "version": version}
+        raw = json.dumps(meta, ensure_ascii=False)
+        it = Item(scope=scope, kind="file", key=fid, data=raw, author_id=user.id, rev=next_rev(db),
+                  updated_at=datetime.now(timezone.utc))
+        db.add(it)
+        out.append({"raw": raw, "it": it})
+    if url:  # 공유 링크 (파일 내용 없이 주소만)
+        fid = "f" + uuid.uuid4().hex[:16]
+        meta = {"id": fid, "task": task, "name": link_title.strip() or url.split("/")[2][:100], "url": url,
+                "description": description.strip(), "author": user.name, "created": int(time.time() * 1000), "version": 1}
+        it = Item(scope=scope, kind="file", key=fid, data=json.dumps(meta, ensure_ascii=False), author_id=user.id,
+                  rev=next_rev(db), updated_at=datetime.now(timezone.utc))
+        db.add(it)
+        out.append({"raw": it.data, "it": it})
+    db.commit()
+    return {"ok": True, "items": [item_out(acc, x["it"]) for x in out]}
+
+
+@app.get("/api/files/{fid}")
+def download_file(fid: str, download: int = 0, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """파일 내려받기·미리보기. 그 팀의 기록을 볼 수 있는 사람만 받을 수 있어요."""
+    acc = rules.Access(db, user)
+    meta = json.loads(_file_item(db, acc, fid).data)
+    if meta.get("url"):
+        raise HTTPException(400, "공유 링크는 원래 주소에서 열어 주세요.")
+    blob = db.get(FileBlob, fid)
+    if blob is None:
+        raise HTTPException(404, "파일 내용이 없어요.")
+    mime = blob.mime if blob.mime in INLINE_TYPES else "application/octet-stream"
+    if mime.startswith("text/"):
+        mime += "; charset=utf-8"
+    how = "attachment" if download or blob.mime not in INLINE_TYPES else "inline"
+    return Response(blob.data, media_type=mime, headers={
+        "Content-Disposition": f"{how}; filename*=UTF-8''{quote(meta.get('name') or 'file')}",
+        "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+        "Cache-Control": "private, max-age=600"})
+
+
+@app.delete("/api/files/{fid}")
+def delete_file(fid: str, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """올린 사람만 지울 수 있어요."""
+    acc = rules.Access(db, user)
+    it = _file_item(db, acc, fid)
+    if it.author_id != user.id:
+        raise HTTPException(403, "올린 사람만 지울 수 있어요.")
+    it.deleted, it.rev, it.updated_at = True, next_rev(db), datetime.now(timezone.utc)
+    blob = db.get(FileBlob, fid)
+    if blob is not None:
+        db.delete(blob)
+    db.commit()
+    return {"ok": True, "item": item_out(acc, it)}
+
+
 class PersonalIn(BaseModel):
     data: dict
 
@@ -382,6 +490,7 @@ def ai_summary(body: AIIn, user: User = Depends(auth.require_professor), db: Ses
 def config_js():
     """이 파일이 있으면 화면이 '서버 모드'로 동작합니다 (파일로 열면 없으므로 시연 모드)."""
     cfg = {"version": VERSION, "today": rules.today(),
+           "termStart": {rules.CUR_TERM: rules.term_start(rules.CUR_TERM).isoformat()},
            "demoAccounts": os.environ.get("SHOW_DEMO_ACCOUNTS", "1") == "1", "ai": ai.enabled()}
     return PlainTextResponse(f"window.TF_SERVER = {json.dumps(cfg, ensure_ascii=False)};",
                              media_type="application/javascript", headers={"Cache-Control": "no-store"})

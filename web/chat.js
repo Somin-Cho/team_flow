@@ -82,7 +82,7 @@ function chatPage() {
     `<div class="memberselect teamselect">${rooms.map((r) => `<button data-chatroom="${r.id}" class="${r.id === room.id ? "active" : ""}">${esc(r.team)}</button>`).join("")}</div>` +
     `<section class="card chat-card">
       <div class="chat-head"><div><h2>${esc(room.team)}</h2><p class="small muted">${esc(room.name)}${mem ? ` · ${mem.map(esc).join(", ")}` : ""}</p></div>
-        <span class="chat-status ${chatLive && chatSockRoom === room.id ? "on" : ""}" id="chat-status">${chatLive && chatSockRoom === room.id ? "실시간 연결됨" : "시연 모드 · 이 브라우저에만 저장"}</span></div>
+        <span class="chat-status ${chatLive && chatSockRoom === room.id ? "on" : ""}" id="chat-status">${window.TF_SERVER ? "팀원과 공유 중" : chatLive && chatSockRoom === room.id ? "실시간 연결됨" : "이 브라우저에만 저장"}</span></div>
       
       <div class="chat-list" id="chat-list" aria-live="polite">${chatListHTML(room.id)}</div>
       <form id="chat-form" class="chat-form"><label for="chat-input" class="sr-only">메시지</label><textarea id="chat-input" name="text" rows="1" maxlength="2000" placeholder="메시지 입력 · Enter로 보내기, Shift+Enter로 줄바꿈"></textarea><button class="btn" type="submit">보내기</button></form>
@@ -99,7 +99,7 @@ function chatRefresh() {
   if (st) {
     const on = chatLive && chatSockRoom === chatRoom;
     st.classList.toggle("on", on);
-    st.textContent = window.TF_SERVER ? "팀원과 공유 중" : on ? "실시간 연결됨" : "시연 모드 · 이 브라우저에만 저장";
+    st.textContent = window.TF_SERVER ? "팀원과 공유 중" : on ? "실시간 연결됨" : "이 브라우저에만 저장";
     if (window.TF_SERVER) st.classList.add("on");
   }
 }

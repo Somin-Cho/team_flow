@@ -26,7 +26,7 @@ FALLBACK = "claude-sonnet-5-5"
 _model: str | None = None
 AREAS = ["과업 기여", "소통·협력", "일정 관리", "결과물 품질", "지식·역량"]
 PEER = "peer_eval"
-PROMPT_VERSION = "v2-natural-ko"  # 지시문을 바꾸면 이 값을 바꿔서 저장된 요약을 새로 만들게 합니다
+PROMPT_VERSION = "v3-files"  # 지시문을 바꾸면 이 값을 바꿔서 저장된 요약을 새로 만들게 합니다
 
 
 def enabled() -> bool:
@@ -54,8 +54,8 @@ def collect(db: Session, team: Team) -> tuple[dict, dict, dict]:
         return t
 
     rows = db.query(Item).filter(Item.scope == rules.team_scope(team.id), Item.deleted.is_(False),
-                                 Item.kind.in_(["task", "comment", "deadline"])).order_by(Item.rev).all()
-    tasks, comments, late = [], {}, set()
+                                 Item.kind.in_(["task", "comment", "deadline", "file"])).order_by(Item.rev).all()
+    tasks, comments, late, files = [], {}, set(), {}
     titles = {}
     for it in rows:
         d = json.loads(it.data)
@@ -72,9 +72,15 @@ def collect(db: Session, team: Team) -> tuple[dict, dict, dict]:
                 {"by": alias.get(d.get("name"), "다른 사람"), "text": anon(d.get("text"))})
         elif it.kind == "deadline":
             late.add(d.get("id"))
+        elif it.kind == "file":
+            titles[d.get("id")] = "첨부 " + str(d.get("name", ""))
+            files.setdefault(d.get("task"), []).append(
+                {"id": d.get("id"), "name": anon(d.get("name")), "by": alias.get(d.get("author"), "다른 사람"),
+                 "description": anon(d.get("description"))[:120]})
     for t in tasks:
         t["comments"] = comments.get(t["id"], [])[-8:]
         t["lateRecord"] = t["id"] in late
+        t["files"] = files.get(t["id"], [])[-4:]
 
     raters = rules.raters_of(db, team, "최종")
     peer = {}
@@ -101,7 +107,9 @@ SYSTEM = """당신은 대학 팀 프로젝트의 '기여 리포트'를 돕는 �
 - 주어진 JSON 기록에 있는 사실만 씁니다. 기록에 없는 활동·숫자·감정·의도는 쓰지 않습니다.
 - 점수를 매기거나, 순위를 정하거나, 성적·등급·우열을 판단하지 않습니다. "기여도가 높다/낮다" 같은 평가도 하지 않습니다.
 - 팀원마다 2~4문장. 한 문장에 사실 하나. "~했어요." 같은 부드러운 해요체로 씁니다.
-- 각 문장의 evidence 에 근거가 된 작업 id(tasks[].id)를 적습니다. 동료평가 서술·평균을 근거로 쓴 문장은 "peer_eval" 을 적습니다.
+- 각 문장의 evidence 에 근거가 된 작업 id(tasks[].id)를 적습니다. 올린 결과물 파일을 근거로 쓰면 파일 id(tasks[].files[].id)도 함께 적습니다.
+  동료평가 서술·평균을 근거로 쓴 문장은 "peer_eval" 을 적습니다.
+- 결과물 파일이 있으면 "인터뷰 기록 파일을 올리고 팀원 확인을 받았어요."처럼 무엇을 남겼는지 구체적으로 씁니다.
 - 지연·미확인 같은 아쉬운 기록도 사실대로 담담하게 씁니다 (비난 표현 금지).
 - 이름은 주어진 별칭(학생A, 학생B …) 그대로 씁니다.
 - 기록이 거의 없는 팀원은 "기록으로 확인되는 활동이 적어요." 처럼 그 사실만 씁니다.
@@ -282,7 +290,7 @@ def restore_names(text: str, real: dict) -> str:
 
 def verify(out: dict, data: dict, real: dict, titles: dict) -> dict:
     """근거 검사: 근거가 실제 기록에 없거나 비어 있는 문장은 버립니다. 별칭은 실명으로 되돌립니다."""
-    task_ids = {t["id"] for t in data["tasks"]}
+    task_ids = {t["id"] for t in data["tasks"]} | {f["id"] for t in data["tasks"] for f in t.get("files", [])}
     result = {}
     for m in out.get("members", []):
         name = real.get(str(m.get("member", "")).strip())

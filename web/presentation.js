@@ -1,5 +1,5 @@
 /* Presentation choices exist only in memory. They never award levels or items.
-   [DEMO_REMOVABLE] Inline growth & item demo inside '나의 플로' + optional large modal. */
+   미리보기 바(inlineDemoBar)는 서버판에서 끄고, 플로 쓰다듬기 반응만 씁니다. */
 const presentation = {active:false,evolve:false,from:1,level:1,items:[],scope:''};
 
 const evolutionNotes = ['', '알이 천천히 모습을 드러내요.', '알이 좌우로 흔들린 뒤, 아기 용이 톡 올라와요.', '아기 용이 빛 속으로 사라지고, 어린 용이 가볍게 회전하며 나타나요.', '어린 용이 물러나고, 물결 용이 빛의 고리와 함께 날아올라요.'];
@@ -29,6 +29,7 @@ function floHeroState(realLv, realDeco) {
   return { active: true, lv, deco: lv === 1 ? '' : presentation.items.join(','), evolve: presentation.evolve, from: presentation.from };
 }
 function inlineDemoBar() {
+  return ''; // 레벨·아이템을 바꿔 보는 '미리보기'는 실제 서비스에서 뺐어요 (실제 레벨과 받은 아이템만 보여요)
   syncPresentationScope();
   const lv = presentation.active ? presentation.level : floLevel();
   const allOn = presentation.active && presentation.items.length === FlowGrowth.rewards.length;

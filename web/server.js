@@ -11,7 +11,7 @@
   if (!window.TF_SERVER) return;
   const PUBLIC = ["landing", "login"];
   // 여럿이 함께 쓰는 기록 (서버의 '공유 기록'). 나머지는 개인 설정으로 따로 저장해요.
-  const SHARED = ["tasks", "comments", "events", "deadlineHistory", "growthProfiles", "growthTeams", "chat", "notes", "courses", "human", "projects"];
+  const SHARED = ["tasks", "comments", "events", "deadlineHistory", "growthProfiles", "growthTeams", "chat", "notes", "courses", "human", "projects", "files"];
   const POLL_MS = 4000;
   let me; // undefined = 확인 중, null = 로그인 안 함
   let rev = 0,
@@ -52,7 +52,7 @@
     }
     return data;
   }
-  window.TF = { api, me: () => me, poll: () => poll(), push: () => push() };
+  window.TF = { api, me: () => me, poll: () => poll(), push: () => push(), apply: (items) => (items || []).forEach(applyItem) };
 
   /* ================= 1. 서버 기록 ↔ 화면 상태 ================= */
   function teamIds() {
@@ -143,6 +143,7 @@
       else if (i >= 0) list[i] = d;
       else list.unshift(d); // 활동은 최근 것이 위
     } else if (kind === "deadline") put((state.deadlineHistory ||= []), "_id");
+    else if (kind === "file") put((state.files ||= []), "id"); // 결과물 파일 정보 (내용은 /api/files/<id>)
     else if (kind === "gprofile") {
       const [pid, ...rest] = key.split(":"),
         name = rest.join(":"),
@@ -186,7 +187,7 @@
 
   function freshState() {
     const s = structuredClone(seed);
-    Object.assign(s, { tasks: [], comments: {}, events: [], deadlineHistory: [], growthProfiles: {}, growthTeams: {}, chat: {}, notes: [], courses: {}, human: {}, evaluation: {}, drafts: {} });
+    Object.assign(s, { tasks: [], comments: {}, events: [], deadlineHistory: [], growthProfiles: {}, growthTeams: {}, chat: {}, notes: [], courses: {}, human: {}, evaluation: {}, drafts: {}, files: [] });
     return s;
   }
 
