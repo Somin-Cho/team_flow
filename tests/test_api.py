@@ -5,7 +5,7 @@ import tempfile
 
 _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
-os.environ["TODAY"] = "2026-10-12"
+os.environ["TODAY"] = "2026-12-02"  # 실제 학사력 14주차 (발표 전날)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
