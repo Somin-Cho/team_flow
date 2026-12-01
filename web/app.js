@@ -868,6 +868,43 @@ function floNudge() {
     setTimeout(() => el.remove(), 9000);
   }, 1400);
 }
+/* 교수: 수업 대시보드 · 최종 리포트 · 일정 설정에서도 '학생 전체'처럼 과목을 바로 바꿀 수 있게 */
+function courseSwitchChips() {
+  const courses = termCourses(),
+    cur = curCourse();
+  if (courses.length < 2) return "";
+  return `<div class="memberselect teamselect rs-courses" role="group" aria-label="과목 바꾸기">${courses.map((x) => `<button type="button" data-course-switch="${x.id}" class="${cur && x.id === cur.id ? "active" : ""}" aria-pressed="${cur && x.id === cur.id}">${esc(x.name)}</button>`).join("")}</div>`;
+}
+function withCourseSwitch(page) {
+  return () => {
+    const html = page(),
+      chips = courseSwitchChips(),
+      start = html.indexOf('<div class="pagehead">');
+    if (!chips || start < 0) return chips + html;
+    // pagehead 블록이 끝나는 곳(여는·닫는 div 수가 같아지는 곳) 바로 뒤에 넣어요
+    const re = /<div\b|<\/div>/g;
+    re.lastIndex = start;
+    let depth = 0, m;
+    while ((m = re.exec(html))) {
+      depth += m[0] === "</div>" ? -1 : 1;
+      if (depth === 0) return html.slice(0, re.lastIndex) + chips + html.slice(re.lastIndex);
+    }
+    return chips + html;
+  };
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-course-switch]");
+  if (!b) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (state.ui.course === b.dataset.courseSwitch) return;
+  state.ui.course = b.dataset.courseSwitch;
+  const c = curCourse();
+  if (c && !c.teams.some((t) => t.id === reportTeam)) reportTeam = c.teams[0]?.id;
+  save();
+  render();
+  scrollTo(0, 0);
+}, true);
 function head(title, sub, action = "") {
   return `<div class="pagehead"><div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;
 }
@@ -988,7 +1025,7 @@ function shell(content, route) {
     classList = prof
       ? termCourses().map((c) => `<button class="navitem ${["professor", "report", "coursesettings", "students"].includes(route) && pc.id === c.id ? "active" : ""}" data-course="${c.id}" data-to="professor" title="${esc(c.name)}">${ico("book")}<span class="navtext">${esc(c.name)}<small>${c.teams.length}개 팀</small></span></button>`).join("")
       : termProjects().map((p) => `<button class="navitem ${(route === "project" || route === "task") && projectId === p.id ? "active" : ""}" ${p.ended ? 'data-action="term-ended"' : `data-project="${p.id}"`} title="${esc(p.team)} · ${esc(p.course)}">${ico("folder")}<span class="navtext">${esc(p.team)}<small>${esc(p.course)}</small></span></button>`).join("");
-  return `<aside class="sidebar"><button data-go="${prof ? "myclass" : "dashboard"}">${logo()}</button><div class="workspace"><div class="flex">${ico("book")} ${termLabel()}</div><button type="button" class="termchange" data-action="term-menu">학기 바꾸기</button></div><div class="navlabel navlabel-row"><span>WORKSPACE</span>${navTools()}</div><nav>${navHtml(nav, active, route, prof, profNotif)}</nav><div class="navlabel navlabel-row" style="margin-top:28px"><span>MY CLASS</span><button type="button" class="classfold" data-class-compact aria-pressed="${state.ui.classCompact ? "true" : "false"}" aria-label="${state.ui.classCompact ? "MY CLASS 펼치기" : "MY CLASS 접기"}" title="${state.ui.classCompact ? "펼치기" : "접기"}"><i></i></button></div><div class="classlist ${state.ui.classCompact ? "compact" : ""}">${classList || '<p class="classempty">이 학기 수업이 없어요</p>'}</div><div class="sidebottom"><div class="sidetools"><button type="button" class="navitem sidetoggle" data-action="side-toggle" title="${state.ui.side === "mini" ? "메뉴 펼치기" : "메뉴 접기"}">${state.ui.side === "mini" ? "»" : "«"}<span class="navtext">메뉴 접기</span></button><button type="button" class="navitem sideorder ${navEditing ? "on" : ""}" data-navtool="${navEditing ? "done" : "edit"}" title="워크스페이스 메뉴 순서 바꾸기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 2v12M5 2 2.5 4.6M5 2l2.5 2.6M11 14V2M11 14l-2.5-2.6M11 14l2.5-2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span class="navtext">${navEditing ? "순서 완료" : "순서 편집"}</span></button></div><div class="sidecallout"><strong>${ico("shield")} 기억 대신, 기록으로.</strong>기록은 동료평가의 근거가 되고<br>최종 평가는 사람이 판단합니다.</div><div class="sideprofile flex">${avatar(prof ? "이교수" : state.name)}<div><strong style="font-size:0.75rem;color:#e2eeea">${prof ? "이교수" : esc(state.name)}</strong><div style="font-size:0.625rem;color:#8ca6aa">${prof ? "담당 교수" : "학생 · " + esc(floProfile().role || "역할 미정")}</div></div><button style="margin-left:auto" data-go="landing" title="로그아웃">${ico("exit")}</button></div></div></aside><div class="sideresizer" data-side-resize role="separator" aria-orientation="vertical" aria-label="사이드바 크기 조절 (드래그하거나 꾹 눌러 접기·펼치기)" title="드래그로 크기 조절 · 꾹 눌러 접기/펼치기"></div><div class="main"><header class="topbar"><div class="breadcrumb"><button class="reading-button app-back" data-app-back aria-label="이전 화면으로">← 뒤로</button><button class="mobilemenu" data-action="menu" aria-label="메뉴 열기">${ico("menu")}</button>${termPill(prof)}<span>${prof ? (route === "myclass" ? termLabel() : esc(pc.name)) : esc(project().course)}</span><span>/</span><strong>${routeNames[route] || "대시보드"}</strong></div><div class="topactions">${TextSettings.button()}<button class="role-switch" data-action="switch-role">${prof ? "학생" : "교수"} 화면으로 전환</button><button class="bell" data-go="notifications" aria-label="알림 확인">${ico("bell")}</button></div></header><main class="content">${content}<footer class="footnote"><span>Team Flow · 프로젝트의 과정을 기여의 근거로</span><span>예시 데이터 · 2026.10.12 기준</span></footer></main></div><nav class="bottomnav" aria-label="하단 메뉴">${(prof
+  return `<aside class="sidebar"><button data-go="${prof ? "myclass" : "dashboard"}">${logo()}</button><div class="workspace"><div class="flex">${ico("book")} ${termLabel()}</div><button type="button" class="termchange" data-action="term-menu">학기 바꾸기</button></div><div class="navlabel navlabel-row"><span>WORKSPACE</span>${navTools()}</div><nav>${navHtml(nav, active, route, prof, profNotif)}</nav><div class="navlabel navlabel-row" style="margin-top:28px"><span>MY CLASS</span><button type="button" class="classfold" data-class-compact aria-pressed="${state.ui.classCompact ? "true" : "false"}" aria-label="${state.ui.classCompact ? "MY CLASS 펼치기" : "MY CLASS 접기"}" title="${state.ui.classCompact ? "펼치기" : "접기"}"><i></i></button></div><div class="classlist ${state.ui.classCompact ? "compact" : ""}">${classList || '<p class="classempty">이 학기 수업이 없어요</p>'}</div><div class="sidebottom"><div class="sidetools"><button type="button" class="navitem sidetoggle" data-action="side-toggle" title="${state.ui.side === "mini" ? "메뉴 펼치기" : "메뉴 접기"}">${state.ui.side === "mini" ? "»" : "«"}<span class="navtext">메뉴 접기</span></button><button type="button" class="navitem sideorder ${navEditing ? "on" : ""}" data-navtool="${navEditing ? "done" : "edit"}" title="워크스페이스 메뉴 순서 바꾸기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 2v12M5 2 2.5 4.6M5 2l2.5 2.6M11 14V2M11 14l-2.5-2.6M11 14l2.5-2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span class="navtext">${navEditing ? "순서 완료" : "순서 편집"}</span></button></div><div class="sidecallout"><strong>${ico("shield")} 기억 대신, 기록으로.</strong>기록은 동료평가의 근거가 되고<br>최종 평가는 사람이 판단합니다.</div><div class="sideprofile flex">${avatar(prof ? "이교수" : state.name)}<div><strong style="font-size:0.75rem;color:#e2eeea">${prof ? "이교수" : esc(state.name)}</strong><div style="font-size:0.625rem;color:#8ca6aa">${prof ? "담당 교수" : "학생 · " + esc(floProfile().role || "역할 미정")}</div></div><button style="margin-left:auto" data-go="landing" data-tf-logout="1" title="로그아웃" aria-label="로그아웃">${ico("exit")}</button></div></div></aside><div class="sideresizer" data-side-resize role="separator" aria-orientation="vertical" aria-label="사이드바 크기 조절 (드래그하거나 꾹 눌러 접기·펼치기)" title="드래그로 크기 조절 · 꾹 눌러 접기/펼치기"></div><div class="main"><header class="topbar"><div class="breadcrumb"><button class="reading-button app-back" data-app-back aria-label="이전 화면으로">← 뒤로</button><button class="mobilemenu" data-action="menu" aria-label="메뉴 열기">${ico("menu")}</button>${termPill(prof)}<span>${prof ? (route === "myclass" ? termLabel() : esc(pc.name)) : esc(project().course)}</span><span>/</span><strong>${routeNames[route] || "대시보드"}</strong></div><div class="topactions">${TextSettings.button()}<button class="role-switch" data-action="switch-role">${prof ? "학생" : "교수"} 화면으로 전환</button><button class="bell" data-go="notifications" aria-label="알림 확인">${ico("bell")}</button></div></header><main class="content">${content}<footer class="footnote"><span>Team Flow · 프로젝트의 과정을 기여의 근거로</span><span>예시 데이터 · 2026.10.12 기준</span></footer></main></div><nav class="bottomnav" aria-label="하단 메뉴">${(prof
     ? [
         ["myclass", "book", "My Class"],
         ["professor", "grid", "수업"],
@@ -1327,10 +1364,10 @@ function render() {
     task: taskPage,
     evaluation,
     summary,
-    professor,
-    report,
+    professor: withCourseSwitch(() => professor()),
+    report: withCourseSwitch(() => report()),
     myclass,
-    coursesettings,
+    coursesettings: withCourseSwitch(() => coursesettings()),
     term: termPage,
     notifications,
     activity,

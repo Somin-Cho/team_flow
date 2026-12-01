@@ -586,7 +586,7 @@
 
   /* 화면이 그려질 때마다: 나가기 버튼 → 로그아웃 */
   function afterRender() {
-    document.querySelectorAll('[data-go="landing"][title="시연 나가기"]').forEach((b) => {
+    document.querySelectorAll('[data-go="landing"][title="시연 나가기"], [data-go="landing"][title="로그아웃"]').forEach((b) => {
       b.title = "로그아웃";
       b.setAttribute("aria-label", "로그아웃");
       b.dataset.tfLogout = "1";
