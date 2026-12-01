@@ -32,7 +32,7 @@ from .models import Counter, Course, Evaluation, FileBlob, Item, Team, TeamMembe
 from .rules import CUR_TERM, DEMO, TERM_START, course_scope, note_scope, rounds, team_scope, today
 
 PROFESSOR = ("prof01", "이교수")
-DEMO_VERSION = 20261203  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
+DEMO_VERSION = 20261204  # 예시 데이터 판. 바꾸면 다음 배포 때 DB를 지우고 새로 만들어요 (AUTO_RESEED=1 일 때).
 KST = timezone(timedelta(hours=9))
 
 
