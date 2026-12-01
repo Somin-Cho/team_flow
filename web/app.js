@@ -929,7 +929,7 @@ function projectcard(p) {
   const list = state.tasks.filter((t) => t.project === p.id),
     n = list.filter((t) => t.status === "확인 완료").length,
     pct = list.length ? Math.round((n / list.length) * 100) : 0;
-  return `<article class="projectcard"><div class="flex between"><span class="badge green">${esc(p.course)}</span><span class="muted small">D-${Math.ceil((new Date(p.due) - new Date("2026-10-12")) / 86400000)}</span></div><h3><button class="tasklink" data-project="${p.id}">${esc(p.name)}</button></h3><p class="small muted">${esc(p.team)}</p><div class="projectmeta"><span>${ico("task")} ${list.length}개 작업</span><span>${ico("clock")} ${esc(p.due.slice(5).replace("-", "."))} 마감</span></div><div class="project-confirm-count"><span>상호 확인 완료</span><strong>${n} / ${list.length}개 작업</strong></div><div class="projectfoot"><div class="avatars">${members.map(avatar).join("")}</div><button class="textbtn" data-project="${p.id}">프로젝트 열기 ${ico("arrow")}</button></div></article>`;
+  return `<article class="projectcard"><div class="flex between"><span class="badge green">${esc(p.course)}</span><span class="muted small">${(() => { const d = Math.ceil((new Date(p.due) - new Date(TODAY)) / 86400000); return d > 0 ? "D-" + d : d === 0 ? "D-DAY" : "마감 지남"; })()}</span></div><h3><button class="tasklink" data-project="${p.id}">${esc(p.name)}</button></h3><p class="small muted">${esc(p.team)}</p><div class="projectmeta"><span>${ico("task")} ${list.length}개 작업</span><span>${ico("clock")} ${esc(p.due.slice(5).replace("-", "."))} 마감</span></div><div class="project-confirm-count"><span>상호 확인 완료</span><strong>${n} / ${list.length}개 작업</strong></div><div class="projectfoot"><div class="avatars">${(p.members || members).map(avatar).join("")}</div><button class="textbtn" data-project="${p.id}">프로젝트 열기 ${ico("arrow")}</button></div></article>`;
 }
 function coach() {
   return `<div class="coach"><div class="flex between"><span class="eyebrow">${ico("spark")} AI COACH</span><span class="badge green">나에게만 안내</span></div><h3>${floProfile().coaching ? "개선 계획이 기록됐어요" : "작은 응답이 협업의 시작이에요"}</h3><p>${floProfile().coaching ? "오늘 할 일의 진행 상황을 공유하기로 했어요. 기록이 부족한 부분은 팀원에게 확인을 요청해 보세요." : "진행 중인 작업에서 받은 멘션 1건이 기다리고 있어요. 지금 진행 상황을 남겨 팀원이 다음 일을 이어갈 수 있게 도와주세요."}</p>${btn("코칭 자세히 보기 " + ico("arrow"), 'data-action="coaching"', "secondary small")}</div>`;
@@ -1099,12 +1099,8 @@ function dashboard() {
 function projectsPage() {
   if ((state.term || CUR_TERM) !== CUR_TERM) return pastTerm();
   return (
-    head(
-      "내 프로젝트",
-      "수업별 프로젝트와 작업을 관리합니다.",
-      btn(ico("plus") + " 팀 만들기", 'data-action="create-team"'),
-    ) +
-    `<div class="flex" style="margin-bottom:24px">${btn("초대 코드로 참여", 'data-action="join-team"', "secondary")}<span class="small muted">LMS에서 받은 수업 링크나 팀 초대 코드로 입장할 수 있어요.</span></div><div class="threecol">${termProjects().map(projectcard).join("")}</div>`
+    head("내 프로젝트", "수업별 프로젝트와 작업을 관리합니다.") +
+    `<div class="callout blue" style="margin-bottom:24px"><strong>${ico("book")} 수강 중인 수업의 팀 공간에 자동으로 참여돼요</strong>참여 코드는 필요 없어요. 수강 명단에 올라 있고 담당 교수님이 팀을 정하면 여기에 바로 나타나요.</div><div class="threecol">${termProjects().map(projectcard).join("")}</div>`
   );
 }
 function projectPage() {
@@ -1237,7 +1233,7 @@ function professor() {
     head(
       esc(c.name),
       `${termLabel(c.term)} · 담당 이교수 · 조별과제 ${wk(c.start, c.end)}${ended ? " · 종료된 수업" : now >= 1 && now <= 16 ? ` · 지금 ${now}주차` : ""}`,
-      `<div class="flex wrap">${btn(ico("settings") + " 일정 설정", 'data-go="coursesettings"', "secondary")}${btn(ico("users") + " 수업 초대 링크", 'data-action="class-invite"', "secondary")}</div>`,
+      `<div class="flex wrap">${btn(ico("settings") + " 일정 설정", 'data-go="coursesettings"', "secondary")}</div>`,
     ) +
     `<section class="card" style="margin-bottom:22px"><div class="cardhead"><h2>조별과제 · 동료평가 일정</h2><button class="textbtn" data-go="coursesettings">바꾸기 ${ico("arrow")}</button></div>${timeline(c)}<div class="roundchips">${rounds.map((r) => `<span class="roundchip ${r.status}"><strong>${r.label}</strong><small>${wk(r.from, r.to)} · ${r.dates} · ${RSTAT[r.status]}</small></span>`).join("")}</div></section>` +
     `<div class="stats">${stat("참여 팀", c.teams.length + " <small>팀</small>", "이 수업의 조", "folder")}${stat("참여 학생", c.teams.reduce((s, t) => s + t.members.length, 0) + " <small>명</small>", "수강 명단 기준 · 예시", "users")}${stat("중간 평가 제출", midFull + ` <small>/ ${c.teams.length}팀</small>`, "팀원 모두 제출한 팀", "chart")}${stat("독려가 필요한 팀", flagged.length + " <small>팀</small>", "중간 평가", "shield")}</div>` +
@@ -1423,10 +1419,10 @@ function taskForm(edit = false) {
     `<form id="task-form" class="formgrid"><div class="field"><label for="task-title">할 일</label><input id="task-title" name="title" required maxlength="80" value="${esc(t.title || "")}" placeholder="예: 학생 인터뷰 결과 정리"></div><div class="field"><label for="task-owner">담당자</label><select id="task-owner" name="owner">${[...new Set([...members, state.name])].map((n) => `<option ${t.owner === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div><div class="field"><label for="task-due">마감일</label><input id="task-due" name="due" type="date" value="${t.due || "2026-10-16"}" required></div><div class="field"><label for="depends-on">먼저 끝나야 하는 작업 (선택)</label><select id="depends-on" name="dependsOn">${dependencyOptions(project().id,t.id,t.dependsOn)}</select></div><div class="field"><label for="task-desc">작업 설명</label><textarea id="task-desc" name="desc" required maxlength="1000" placeholder="완료 기준과 결과물을 구체적으로 남겨 주세요.">${esc(t.desc || "")}</textarea></div><div class="formactions">${btn("취소", 'data-action="close"', "secondary")}<button class="btn">${edit ? "변경 저장" : "할 일 등록"}</button></div></form>`,
   );
 }
-function invite(isClass = false) {
+function invite() {
   modal(
-    isClass ? "수업 초대 링크" : "팀원 초대",
-    `<p class="small muted" style="margin-bottom:20px">${isClass ? "수업 링크로 입장한 학생이 팀을 만들거나 참여합니다." : "초대 코드를 받은 팀원은 수업 내 팀 공간에 참여할 수 있습니다."}</p><div class="callout"><strong>시연용 초대 코드</strong><div style="font-size:1.75rem;font-weight:700;letter-spacing:5px;margin:12px 0">${isClass ? "CLASS26" : "FLOW26"}</div><p>실제 외부 초대는 발송되지 않습니다.</p></div><div class="formactions">${btn("코드 복사", 'data-action="copy-invite"', "secondary")}${btn("참여 화면 체험", 'data-action="join-team"')}</div>`,
+    "팀원은 자동으로 참여해요",
+    `<p class="small">참여 코드나 초대 링크는 없어요. 수업을 수강하면 그 수업에 자동으로 참여하고, 담당 교수님이 팀을 정하면 팀원 모두 이 팀 공간에 들어와요.</p><div class="formactions">${btn("확인", 'data-action="close"')}</div>`,
   );
 }
 function modalAction(action) {
@@ -1445,7 +1441,7 @@ function modalAction(action) {
           (n, i) =>
             `<div class="schedule">${avatar(n)}<div><h3>${n}</h3><p>${i ? "팀원" : "팀장"} · 제품설계및개발</p></div><span class="badge green" style="margin-left:auto">참여 중</span></div>`,
         )
-        .join("") + `<div class="formactions">${btn("팀원 초대", 'data-action="invite"')}</div>`,
+        .join("") + `<p class="small muted" style="margin-top:12px">팀원은 수강 명단과 교수님의 팀 배정으로 자동 참여해요.</p>`,
     );
     return true;
   }
@@ -1453,13 +1449,6 @@ function modalAction(action) {
     modal(
       "팀 만들기",
       `<form id="team-form" class="formgrid"><div class="field"><label for="team-name">팀 이름</label><input name="team" id="team-name" placeholder="예: 2조 · 함께" required maxlength="40"></div><div class="field"><label for="project-name">프로젝트 이름</label><input name="name" id="project-name" required placeholder="프로젝트 주제를 입력하세요" maxlength="80"></div><div class="field"><label for="project-due">프로젝트 마감일</label><input name="due" id="project-due" type="date" required value="2026-11-06"></div><div class="formactions"><button class="btn">팀 공간 만들기 ${ico("arrow")}</button></div></form>`,
-    );
-    return true;
-  }
-  if (action === "join-team") {
-    modal(
-      "초대 코드로 팀 참여",
-      `<form id="join-form"><div class="field"><label for="invite-code">시연용 초대 코드</label><input id="invite-code" name="code" placeholder="FLOW26" required maxlength="20"></div><p class="small muted" style="margin-top:10px">체험 코드: FLOW26 · 실제 수강 명단 연결 전입니다.</p><div class="formactions"><button class="btn">팀에 참여하기 ${ico("arrow")}</button></div></form>`,
     );
     return true;
   }
@@ -1801,14 +1790,6 @@ document.addEventListener("click", (e) => {
     invite(a === "class-invite");
     return;
   }
-  if (a === "copy-invite") {
-    const code = $("#overlay .callout div").textContent.trim();
-    navigator.clipboard
-      ?.writeText(code)
-      .then(() => toast("초대 코드가 복사됐어요."))
-      .catch(() => toast("초대 코드를 직접 선택해서 복사해 주세요."));
-    return;
-  }
   if (a === "complete") {
     if (el.dataset.busy) return;
     el.dataset.busy = "1";
@@ -2003,17 +1984,6 @@ document.addEventListener("submit", (e) => {
     filter = "전체";
     go("project");
     toast("팀 공간을 만들었어요. 팀원을 초대해 보세요.");
-    return;
-  }
-  if (form.id === "join-form") {
-    if (!["FLOW26", "CLASS26"].includes(data.code.trim().toUpperCase())) {
-      toast("시연용 코드 FLOW26을 입력해 주세요.");
-      return;
-    }
-    projectId = "p1";
-    close();
-    go("project");
-    toast("1조 팀 공간에 참여했어요.");
     return;
   }
   if (form.id === "comment-form") {
